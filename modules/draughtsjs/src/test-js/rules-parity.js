@@ -3,8 +3,8 @@
 //
 // Random games are played with the site's legal moves, so the engine has to follow the same moves. At every
 // ply the harness compares: the complete legal moves (as "from>to(captured)" field numbers), whose turn it is,
-// whether the game ends, the winner at the end, and the king-move counters (the Frisian three-move rule,
-// read from the site's FEN and from the engine).
+// whether the game ends, the winner at the end, the Frisian 2- and 7-move king draws, and the king-move counters
+// (the Frisian three-move rule, read from the site's FEN and from the engine). Repetition is not a draw in Frisian.
 //
 //   node rules-parity.js <draughts-rules.min.js> <engine/run/tools/parity> [games=20] [seed=1] [plies=400]
 //
@@ -142,6 +142,9 @@ for (const [v, { engineVariant, commands, expect }] of Object.entries(scripts)) 
       if (f.turn !== e.turn) { report.mismatches.push({ ...ctx, what: 'side to move', site: e.turn, engine: f.turn }); break; }
       const engEnd = f.end === '1';
       if (engEnd !== e.end) { report.mismatches.push({ ...ctx, what: 'game end', site: e.end, engine: engEnd, fen: e.fen }); break; }
+      // the Frisian 2- and 7-move king draws: the site (autoDraw) and rún (Node::is_king_draw) must agree at every ply
+      const engDraw = f.draw === '1';
+      if (engDraw !== e.autoDraw) { report.mismatches.push({ ...ctx, what: 'king draw', site: e.autoDraw, engine: engDraw, history: e.history, fen: e.fen }); break; }
       if (e.end && f.winner !== e.winner) { report.mismatches.push({ ...ctx, what: 'winner', site: e.winner, engine: f.winner, fen: e.fen }); break; }
       if (f.kw !== e.kings.white || f.kb !== e.kings.black) {
         report.mismatches.push({ ...ctx, what: 'king-move counter', history: e.history, trail: e.trail, site: { white: e.kings.white, black: e.kings.black }, engine: { white: f.kw, black: f.kb }, fen: e.fen });

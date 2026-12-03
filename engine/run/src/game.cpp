@@ -91,7 +91,7 @@ int Game::result(bool use_bb, Side sd) const {
 
    if (pos::is_end(pos())) {
       res = pos::result(pos(), White);
-   } else if (node().is_draw(3)) {
+   } else if (node().is_draw(3) || node().is_king_draw()) {
       res = 0;
    } else if (use_bb && bb::pos_is_load(pos())) {
       res = bb::value_nega(bb::probe(pos()), turn()); // for white

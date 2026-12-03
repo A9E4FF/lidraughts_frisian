@@ -95,6 +95,7 @@ public:
 
    bool is_end  ()        const;
    bool is_draw (int rep) const;
+   bool is_king_draw () const; // lidraughts_frisian (R7): the Frisian 2- and 7-move king draws, see pos::king_draw_limit
 
 private:
 
@@ -112,6 +113,11 @@ extern Pos Start;
 void init ();
 
 bool is_end  (const Pos & pos);
+
+// lidraughts_frisian (R7): Frisian king draws. With no men left on the board and at most three pieces, the game is
+// drawn after 14 half moves (three pieces) or 4 half moves (two or one piece) without a capture or promotion. 0 when
+// no such limit applies to the position.
+int king_draw_limit (const Pos & pos);
 bool is_wipe (const Pos & pos);
 int  result  (const Pos & pos, Side sd);
 

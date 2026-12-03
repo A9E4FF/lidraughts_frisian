@@ -1038,7 +1038,7 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
 
    pv.clear();
 
-   if (node.is_draw(2)) return leaf(Score(0), ply);
+   if (node.is_draw(2) || node.is_king_draw()) return leaf(Score(0), ply);
 
    if (depth <= 0) return qs(node, alpha, beta, Depth(0), ply, pv);
 

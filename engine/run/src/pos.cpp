@@ -153,10 +153,39 @@ Node Node::succ(Move mv) const {
 }
 
 bool Node::is_end() const {
-   return pos::is_end(m_pos) || is_draw(3);
+   return pos::is_end(m_pos) || is_draw(3) || is_king_draw();
+}
+
+// lidraughts_frisian (R7): the count of half moves since the last capture or promotion, while the position is one
+// of the Frisian king draw positions (see pos::king_draw_limit); the game is drawn when it reaches the limit.
+// The site counts the same way (Board.autoDraw, FrisianRules.updatePositionHashes).
+bool Node::is_king_draw() const {
+
+   int limit = pos::king_draw_limit(m_pos);
+   if (limit == 0) return false;
+
+   int clock = 0;
+   const Node * node = this;
+
+   while (node->m_parent != nullptr && pos::king_draw_limit(node->m_pos) != 0) {
+
+      const Node * parent = node->m_parent;
+
+      // a capture or a promotion restarts the count
+      if (bit::count(parent->m_pos.all()) != bit::count(node->m_pos.all())) break;
+      if (bit::count(parent->m_pos.man()) != bit::count(node->m_pos.man())) break;
+
+      clock += 1;
+      node = parent;
+   }
+
+   return clock >= limit;
 }
 
 bool Node::is_draw(int rep) const {
+
+   // lidraughts_frisian (R7): repetition is not a draw in Frisian draughts (Maleys is Frisian-like)
+   if (var::frisian_like()) return false;
 
    if (m_ply < 4) return false;
 
@@ -207,6 +236,16 @@ void init() {
    int rows = var::Board_Size / 2 - 1;
 
    Start = Pos(White, bit::rows(Rank_Size - rows, Rank_Size - 1), bit::rows(0, rows - 1), Bit(u128(0)), Bit(u128(0)));
+}
+
+int king_draw_limit(const Pos & pos) {
+
+   if (!var::frisian_like()) return 0;
+   if (pos.man() != 0) return 0; // any men on the board: no king draw
+
+   int pieces = bit::count(pos.all());
+   if (pieces > 3) return 0;
+   return pieces == 3 ? 14 : 4;
 }
 
 bool is_end(const Pos & pos) {
