@@ -98,6 +98,15 @@ Every patch is marked `lidraughts_frisian` in a comment where it is not obvious.
    longer applied. Depth 10 from the start: about 16 k nodes and 0.03 s native with the material-only Maleys build, about
    27 k nodes and 0.07 s with the Maleys network.
 
+9. **Frisian king draws and no repetition draw** (R7, decided by B, 2026-12-03; `src/pos.cpp`, `src/pos.hpp`, `src/game.cpp`,
+   `src/search.cpp`): the site's rules (`modules/draughts/.../FrisianRules.scala`, `maxDrawingMoves`, `autoDraw`) end a game
+   in the Frisian family when no men are left and at most three pieces remain: after 14 half moves with three pieces, or 4
+   with two or one, counted from the last capture or promotion (`pos::king_draw_limit`, `Node::is_king_draw`). The search
+   scores such a node as a draw (0), and the game result is a draw. Repetition (`Node::is_draw`) is no longer a draw for the
+   Frisian family (Frisian, Maleys, all board sizes, `var::frisian_like`). Perft and the move generator are unchanged.
+   Checked by `modules/draughtsjs/src/test-js/rules-parity.js` (the site's `autoDraw` and this flag agree at every ply in all
+   four variants, 150 games per variant) and by `tools/parity` (the `draw=` field of `state`).
+
 New files: `VENDORED.md`, `build.sh`, `.gitignore` (build products), `tests/hub_variant.sh`, and `egdb/` (endgame
 database generator, probe and checks for Frisian 8x8, see `egdb/README.md`; its only change in `src/` is patch 4).
 
