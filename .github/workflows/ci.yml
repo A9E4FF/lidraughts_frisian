@@ -97,6 +97,36 @@ jobs:
       - name: Build natively and run perft, Python reference and Hub variant checks
         run: sh engine/run/build.sh check
 
+  engine-wasm:
+    name: rún in the browser (engine/run/wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Emscripten 7.0.1
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.1
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.1
+      - name: Build the WebAssembly bundle and check that public/vendor/run is up to date
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          OUT="$RUNNER_TEMP/run" sh engine/run/wasm/build.sh
+          for f in public/vendor/run/*; do
+            cmp "$f" "$RUNNER_TEMP/run/$(basename "$f")" || { echo "$f is out of date: run sh engine/run/wasm/build.sh"; exit 1; }
+          done
+      - name: Build the native engine (reference for the comparison)
+        run: make -C engine/run/src
+      - name: Install Playwright with Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null
+          npm install playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Analyse all four variants in headless Chromium from file:// and compare with the native engine
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node engine/run/wasm/test/browser_test.js public/vendor/run 8
+
   egdb:
     name: Endgame databases, Frisian 8x8 (engine/run/egdb)
     runs-on: ubuntu-latest
