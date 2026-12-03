@@ -33,3 +33,11 @@ jobs:
           npm install -g yarn@1.22.22
           export PATH="$PWD/node_modules/.bin:$PATH"
           ./ui/build dev
+
+  engine:
+    name: rún engine (engine/run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build natively and run perft, Python reference and Hub variant checks
+        run: sh engine/run/build.sh check
