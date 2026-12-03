@@ -14,9 +14,8 @@ const RUN = path.resolve(__dirname, '../..');
 const OUT = path.resolve(process.argv[2] || path.join(RUN, '../../public/vendor/run'));
 const DEPTH = parseInt(process.argv[3] || '8', 10);
 const VARIANTS = ['frisian8', 'frisian10', 'frisian12', 'maleys10'];
-// rún's Maleys search is very slow from the start position (depth 7: 57 M nodes, about 95 s natively), so it is
-// compared at a lower depth
-const depthOf = v => (v === 'maleys10' ? Math.min(DEPTH, 4) : DEPTH);
+// Maleys searches the same depths as the other variants (patch 7 in VENDORED.md: depth 8 is about 5 k nodes)
+const depthOf = () => DEPTH;
 const SETUP = ['set-param name=tt-size value=20']; // same table size on both sides, so the searches are identical
 
 // what both engines must agree on: the "done" line and the last full-depth "info" line without time and speed

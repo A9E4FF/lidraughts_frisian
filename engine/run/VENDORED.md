@@ -85,6 +85,13 @@ Every patch is marked `lidraughts_frisian` in a comment where it is not obvious.
 5. **Paths for the new layout**: `tools/check_walk.py` finds the reference in `../rules` (upstream `../../rules`);
    `tests/run_all.sh` uses `engine/run` as its root.
 
+7. **Maleys search speed** (`src/search.cpp`, the one-ply threat extension in `qs`): the extension for a side that
+   can capture next ("threat" positions) was applied at every quiescence node. Maleys has threats almost everywhere,
+   so the search never reached its horizon: depth 5 from the start took 7.6 M nodes and 15 s. Now the extension is
+   not used in Maleys beyond the nominal depth (`ply <= depth`), so it still ends. Depth 8 from the start: about
+   4.8 k nodes (was 7.6 M at depth 4). Frisian and the other variants are unchanged, and perft and the 200-game
+   Python comparison are unchanged (the patch changes search only, not move generation).
+
 New files: `VENDORED.md`, `build.sh`, `.gitignore` (build products), `tests/hub_variant.sh`, and `egdb/` (endgame
 database generator, probe and checks for Frisian 8x8, see `egdb/README.md`; its only change in `src/` is patch 4).
 
