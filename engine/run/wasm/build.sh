@@ -37,8 +37,12 @@ em++ -O3 -fwasm-exceptions $OBJS "$BUILD/input_wasm.o" -o "$BUILD/run-worker.js"
   -sEXPORTED_FUNCTIONS=_main,_scan_command -sEXPORTED_RUNTIME_METHODS=ccall,FS -sFORCE_FILESYSTEM=1 \
   -sEXIT_RUNTIME=0 $EMFLAGS --pre-js "$WASM/pre.js" --embed-file "$WASM/scan.ini@scan.ini"
 
-# the endgame databases (engine/run/egdb/build.sh 4 or `egdb gen frisian8 4 DIR`, DIR/frisian8/*.egdb) go into run-data-egdb_frisian8.js
+# the endgame databases (EGDB, default engine/run/egdb/data; else the committed frisian8-egdb.tar.xz) go into run-data-egdb_frisian8.js
+# without generated data (CI, a fresh checkout) the committed archive egdb/frisian8-egdb.tar.xz (2-4 pieces) is used
 EGDB=${EGDB:-$RUN/egdb/data}
-[ -d "$EGDB/frisian8" ] || { echo "no endgame databases in $EGDB/frisian8: sh engine/run/egdb/build.sh 4 (or set EGDB)"; exit 1; }
+if [ ! -d "$EGDB/frisian8" ]; then
+  EGDB=$(mktemp -d)
+  tar -C "$EGDB" -xJf "$RUN/egdb/frisian8-egdb.tar.xz"
+fi
 node "$WASM/pack.js" "$BUILD/run-worker.js" "$RUN/data" "$WASM/loader.js" "$OUT" "$EGDB"
 ls -l "$OUT"
