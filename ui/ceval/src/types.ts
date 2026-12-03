@@ -11,6 +11,8 @@ export interface WorkerOpts {
   threads: false | (() => number | string);
   hashSize: false | (() => number | string);
   minDepth: number;
+  // rún variant ('frisian8', 'frisian10', 'frisian12', 'maleys10') when the worker is rún, not Scan
+  runVariant?: string;
 }
 
 export interface Work {
@@ -29,6 +31,9 @@ export interface PoolOpts {
   pnacl: string | false;
   wasm: string | false;
   asmjs: string;
+  // rún (local site): creates the engine worker, e.g. RunEngine.createWorker() (works from file://)
+  createWorker?: () => Worker;
+  workers?: number;
   onCrash: (err: any) => void;
 }
 

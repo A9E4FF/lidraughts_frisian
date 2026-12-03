@@ -16,7 +16,10 @@ and CSS unchanged; `src/local.js` is the only new code:
 The English strings are generated from `translation/source/*.xml` for the keys listed in
 `app/views/board/userAnalysisI18n.scala`.
 
-Local engine analysis is not wired yet (the ceval toggle still points at Scan).
+Engine analysis: `public/vendor/run` (rún as WebAssembly, `engine/run/wasm`) is copied to `engine/` and
+`engine/run-engine.js` is loaded with a `<script>` tag. `ui/ceval` then starts its workers through
+`window.RunEngine.createWorker()` instead of Scan's `vendor/scan/*.wasm.js` (all four variants; `engine/` is
+only loaded for the variant in use: 8x8 and Maleys need no data, 10x10 about 11 MB, 12x12 about 10 MB).
 
 ## Build and test
 
