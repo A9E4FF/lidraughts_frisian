@@ -74,6 +74,9 @@ fieldnumber {
       &.is64 coord {
         transform: translateY(36%);
       }
+      &.is144 coord {
+        transform: translateY(10%);
+      }
     }
     &.files {
       bottom: -15px;
@@ -84,6 +87,9 @@ fieldnumber {
       }
       &.is64 coord {
         transform: translateX(-4%);
+      }
+      &.is144 coord {
+        transform: translateX(-30%);
       }
     }
     coord {

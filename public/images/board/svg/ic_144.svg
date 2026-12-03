@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 12 12" shape-rendering="crispEdges"><svg x="0" y="0" width="10" height="10" viewBox="0 0 10 10">
+<rect width="10" height="10" fill="#c1c18e"/>
+<g fill="#ececec" id="a"><g id="b">
+<rect width="1" height="1" id="c"/>
+<use x="2" xlink:href="#c"/>
+<use x="4" xlink:href="#c"/>
+<use x="6" xlink:href="#c"/>
+<use x="8" xlink:href="#c"/>
+</g><use x="1" y="1" xlink:href="#b"/></g>
+<use y="2" xlink:href="#a"/>
+<use y="4" xlink:href="#a"/>
+<use y="6" xlink:href="#a"/>
+<use y="8" xlink:href="#a"/>
+</svg><svg x="10" y="0" width="10" height="10" viewBox="0 0 10 10">
+<rect width="10" height="10" fill="#c1c18e"/>
+<g fill="#ececec" id="a"><g id="b">
+<rect width="1" height="1" id="c"/>
+<use x="2" xlink:href="#c"/>
+<use x="4" xlink:href="#c"/>
+<use x="6" xlink:href="#c"/>
+<use x="8" xlink:href="#c"/>
+</g><use x="1" y="1" xlink:href="#b"/></g>
+<use y="2" xlink:href="#a"/>
+<use y="4" xlink:href="#a"/>
+<use y="6" xlink:href="#a"/>
+<use y="8" xlink:href="#a"/>
+</svg><svg x="0" y="10" width="10" height="10" viewBox="0 0 10 10">
+<rect width="10" height="10" fill="#c1c18e"/>
+<g fill="#ececec" id="a"><g id="b">
+<rect width="1" height="1" id="c"/>
+<use x="2" xlink:href="#c"/>
+<use x="4" xlink:href="#c"/>
+<use x="6" xlink:href="#c"/>
+<use x="8" xlink:href="#c"/>
+</g><use x="1" y="1" xlink:href="#b"/></g>
+<use y="2" xlink:href="#a"/>
+<use y="4" xlink:href="#a"/>
+<use y="6" xlink:href="#a"/>
+<use y="8" xlink:href="#a"/>
+</svg><svg x="10" y="10" width="10" height="10" viewBox="0 0 10 10">
+<rect width="10" height="10" fill="#c1c18e"/>
+<g fill="#ececec" id="a"><g id="b">
+<rect width="1" height="1" id="c"/>
+<use x="2" xlink:href="#c"/>
+<use x="4" xlink:href="#c"/>
+<use x="6" xlink:href="#c"/>
+<use x="8" xlink:href="#c"/>
+</g><use x="1" y="1" xlink:href="#b"/></g>
+<use y="2" xlink:href="#a"/>
+<use y="4" xlink:href="#a"/>
+<use y="6" xlink:href="#a"/>
+<use y="8" xlink:href="#a"/>
+</svg></svg>

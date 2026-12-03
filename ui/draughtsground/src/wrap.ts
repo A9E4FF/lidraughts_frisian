@@ -43,6 +43,8 @@ export default function wrap(element: HTMLElement, s: State, relative: boolean):
   }
 
   if (s.coordinates) {
+    // numeric coordinates: 8x8 and 10x10 share the is100 styles, 12x12 has its own
+    const numClass = s.boardSize[0] === 12 ? 'is144' : 'is100';
     if (s.coordinates === 2) {
       if (s.coordSystem === 1) {
         container.appendChild(renderCoords(allRanks, 'ranks is64' + (s.orientation === 'black' ? ' black' : '')));
@@ -53,8 +55,8 @@ export default function wrap(element: HTMLElement, s: State, relative: boolean):
           fileSteps = s.boardSize[1] / 2;
         for (let i = 1; i <= rankBase; i++) filesBlack.push(i);
         for (let i = 0; i < fileSteps; i++) ranksBlack.push(rankBase + s.boardSize[0] * i + 1);
-        container.appendChild(renderCoords(ranksBlack, 'ranks is100 black'));
-        container.appendChild(renderCoords(filesBlack, 'files is100 black'));
+        container.appendChild(renderCoords(ranksBlack, 'ranks ' + numClass + ' black'));
+        container.appendChild(renderCoords(filesBlack, 'files ' + numClass + ' black'));
       } else {
         const files: number[] = [], ranks: number[] = [],
           rankBase = s.boardSize[0] / 2,
@@ -62,8 +64,8 @@ export default function wrap(element: HTMLElement, s: State, relative: boolean):
           fileSteps = s.boardSize[1] / 2;
         for (let i = fields - rankBase + 1; i <= fields; i++) files.push(i);
         for (let i = 0; i < fileSteps; i++) ranks.push(rankBase + s.boardSize[0] * i);
-        container.appendChild(renderCoords(ranks, 'ranks is100'));
-        container.appendChild(renderCoords(files, 'files is100'));
+        container.appendChild(renderCoords(ranks, 'ranks ' + numClass));
+        container.appendChild(renderCoords(files, 'files ' + numClass));
       }
     } else if (!relative && s.coordinates === 1) {
       renderFieldnumbers(board, s, board.getBoundingClientRect());
