@@ -39,7 +39,7 @@ object TreeBuilder {
       clock = node.clock,
       eval = node.score.map(_.eval),
       children = toBranches(node.children, variant),
-      opening = Variant.openingSensibleVariants(variant) ?? FullOpeningDB.findByFen(node.fen.value)
+      opening = Variant.openingSensibleVariants(variant) ?? FullOpeningDB.findByFen(variant, node.fen.value)
     )
 
   def makeRoot(root: Node.Root, variant: Variant) =
@@ -53,7 +53,7 @@ object TreeBuilder {
       clock = root.clock,
       eval = root.score.map(_.eval),
       children = toBranches(root.children, variant),
-      opening = Variant.openingSensibleVariants(variant) ?? FullOpeningDB.findByFen(root.fen.value)
+      opening = Variant.openingSensibleVariants(variant) ?? FullOpeningDB.findByFen(variant, root.fen.value)
     )
 
   private def toBranches(children: Node.Children, variant: Variant): List[tree.Branch] =
