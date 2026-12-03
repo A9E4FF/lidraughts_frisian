@@ -59,7 +59,7 @@ jobs:
         run: sbt draughtsJS/rulesJs
       - name: Build rún natively (scan and the parity driver)
         run: sh engine/run/build.sh
-      - name: Random games: every legal move, result and king-move counter, all four variants
+      - name: "Random games: every legal move, result and king-move counter, all four variants"
         run: |
           node modules/draughtsjs/src/test-js/rules-parity.js public/compiled/draughts-rules.min.js engine/run/tools/parity 60 1 400
           node modules/draughtsjs/src/test-js/rules-parity.js public/compiled/draughts-rules.min.js engine/run/tools/parity 60 2 400
