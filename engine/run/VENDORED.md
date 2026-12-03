@@ -88,3 +88,11 @@ New files: `VENDORED.md`, `build.sh`, `.gitignore` (build products), `tests/hub_
 
 Copy the same folders from a newer commit of A9E4FF/run, re-apply the patches above (`git diff` of this folder
 against the commit listed here shows them), update the commit in this file and run `sh engine/run/build.sh check`.
+
+## Browser build (task R2)
+
+`engine/run/wasm/` builds the engine to WebAssembly for the local site (`public/vendor/run/`); see
+`wasm/README.md`. It compiles the unchanged `src/` files and only replaces `src/thread.cpp` (stdin thread) with
+`wasm/input_wasm.cpp`; no upstream file is patched for it. CI job `engine-wasm` rebuilds it and compares it with
+the native engine in headless Chromium.
+
