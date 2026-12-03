@@ -14,7 +14,14 @@ object Piotr {
     'E', 'F', 'G', 'H', 'I',
     'J', 'K', 'L', 'M', 'N',
     'O', 'P', 'Q', 'R', 'S',
-    'T', 'U', 'V', 'W', 'X'
+    'T', 'U', 'V', 'W', 'X',
+    // 12x12 squares 51..72. Reserved, so not used here: digits (Forsyth.compressedBoard),
+    // '#' and ' ' (dests strings), '_' ':' ',' '-' '.' (FEN), quotes, '/' and '\\'.
+    'Y', 'Z', '!', '?', '(',
+    ')', '[', ']', '{', '}',
+    '$', '@', '%', '&', '*',
+    '+', '=', '^', '~', '|',
+    ';', '`'
   )
 
   def byField(field: Int) = all(field - 1)

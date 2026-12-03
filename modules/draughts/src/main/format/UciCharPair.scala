@@ -24,8 +24,20 @@ object UciCharPair {
     val charShift = 35 // Start at Char(35) == '#'
     val voidChar = 33.toChar // '!'. We skipped Char(34) == '"'.
 
+    /**
+     * Squares 1..50 map to chars 35..84 and ambiguities 1..50 to 86..135, as before
+     * (ui/tree relies on this). The 12x12 squares 51..72 come after the ambiguity range,
+     * at chars 136..157, so the ids of 8x8 and 10x10 games do not change.
+     */
+    val legacyFields = 50
+    val maxAmbiguity = 50
+
+    private def posChar(pos: Pos): Char =
+      if (pos.fieldNumber <= legacyFields) (pos.hashCode + charShift).toChar
+      else (charShift + legacyFields + maxAmbiguity + pos.fieldNumber - legacyFields).toChar
+
     val pos2charMap: Map[Pos, Char] = Board.BoardSize.max.all.map { pos =>
-      pos -> (pos.hashCode + charShift).toChar
+      pos -> posChar(pos)
     }(breakOut)
 
     def toChar(pos: Pos) = pos2charMap.getOrElse(pos, voidChar)
@@ -34,8 +46,8 @@ object UciCharPair {
      * Allow for 50 ambiguities per destination, should be enough
      */
     val ambiguity2charMap: Map[Int, Char] = (for {
-      ambNr <- 1 to 50
-    } yield ambNr -> (charShift + pos2charMap.size + ambNr).toChar)(breakOut)
+      ambNr <- 1 to maxAmbiguity
+    } yield ambNr -> (charShift + legacyFields + ambNr).toChar)(breakOut)
 
   }
 }
