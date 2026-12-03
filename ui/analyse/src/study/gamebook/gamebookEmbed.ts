@@ -51,8 +51,8 @@ export function calcDests(fen: string, variant: Variant): string {
                 dests += key2piotr(fkey);
               // the square of the piece to capture: next to the man, or (Maleys) one empty square further
               const f = !maleys ? f0 : (fpiece ? -1 : direction[f0][i]);
-              if (maleys) fpiece = f !== -1 ? pieces[field2key(f)] : undefined;
-              if (f !== -1 && fpiece && (fpiece.role === 'man' || fpiece.role === 'king') && fpiece.color === opposite(turnColor)) {
+              const vpiece = !maleys ? fpiece : (f !== -1 ? pieces[field2key(f)] : undefined);
+              if (f !== -1 && vpiece && (vpiece.role === 'man' || vpiece.role === 'king') && vpiece.color === opposite(turnColor)) {
                 const f2 = direction[f][i];
                 if (f2 !== -1) {
                   fkey = field2key(f2);
