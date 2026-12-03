@@ -44,6 +44,28 @@ $board-files-64: (
 'maple': 'maple_64.jpg',
 );
 
+$board-files-144: (
+'blue': 'svg/blue_144.svg',
+'blue2': 'blue2_144.jpg',
+'wood2': 'wood2_144.jpg',
+'wood3': 'wood3_144.jpg',
+'blue3': 'blue3_144.jpg',
+'marble': 'marble_144.jpg',
+'brown': 'svg/brown_144.svg',
+'brown2': 'svg/brown2_144.svg',
+'match': 'svg/match_144.svg',
+'ic': 'svg/ic_144.svg',
+'green': 'svg/green_144.svg',
+'olive': 'olive_144.jpg',
+'purple': 'svg/purple_144.svg',
+'grey': 'grey_144.jpg',
+'wood': 'wood-1024_144.jpg',
+'canvas': 'canvas2-1024_144.jpg',
+'leather': 'leather-1024_144.jpg',
+'metal': 'metal-1024_144.jpg',
+'maple': 'maple_144.jpg',
+);
+
 @each $color, $file in $board-files-100 {
   .#{$color} .is2d {
     .is100, &.is100 {
@@ -88,6 +110,30 @@ $board-files-64: (
       cg-container {
         width: 800%;
         height: 800%;
+      }
+    }
+  }
+}
+@each $color, $file in $board-files-144 {
+  .#{$color} .is2d {
+    .is144, &.is144 {
+      cg-board {
+        background-image: url(../images/board/#{$file});
+      }
+      square, piece {
+        width: 8.3333%;
+        height: 8.3333%;
+      }
+      fieldnumber {
+        width: 8.3333%;
+      }
+      cg-helper {
+        width: 8.3333%;
+        padding-bottom: 8.3333%;
+      }
+      cg-container {
+        width: 1200%;
+        height: 1200%;
       }
     }
   }

@@ -2,7 +2,7 @@ import * as cg from './types';
 
 export const colors: cg.Color[] = ['white', 'black'];
 
-export const allKeys: cg.Key[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50'];
+export const allKeys: cg.Key[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72'];
 export const algebraicKeys: string[] = ['b8', 'd8', 'f8', 'h8', 'a7', 'c7', 'e7', 'g7', 'b6', 'd6', 'f6', 'h6', 'a5', 'c5', 'e5', 'g5', 'b4', 'd4', 'f4', 'h4', 'a3', 'c3', 'e3', 'g3', 'b2', 'd2', 'f2', 'h2', 'a1', 'c1', 'e1', 'g1'];
 export const san2alg : { [key: string]: string } = { '1':'b8', '2':'d8', '3':'f8', '4':'h8', '5':'a7', '6':'c7', '7':'e7', '8':'g7', '9':'b6', '10':'d6', '11':'f6', '12':'h6', '13':'a5', '14':'c5', '15':'e5', '16':'g5', '17':'b4', '18':'d4', '19':'f4', '20':'h4', '21':'a3', '22':'c3', '23':'e3', '24':'g3', '25':'b2', '26':'d2', '27':'f2', '28':'h2', '29':'a1', '30':'c1', '31':'e1', '32':'g1' };
 export const ranks = ['1', '2', '3', '4', '5', '6', '7', '8'], ranksRev = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -393,3 +393,40 @@ export const movesHorizontal64: number[][] = [
   [30, 32],
   [31, -1]
 ];
+export interface MoveTables {
+  up: number[][];
+  down: number[][];
+  horizontal: number[][];
+}
+
+/**
+ * Neighbour tables for any board of even width and height, in the same format as the
+ * hand-written 10x10 and 8x8 tables above: index = field number (index 0 unused),
+ * up/down = [left diagonal, right diagonal, same column two rows away],
+ * horizontal = [left, right] (same row, two columns away), -1 = off the board.
+ * Fields are numbered row by row from the top; row 1 has its dark squares on the even columns.
+ */
+export function generateMoveTables(boardSize: cg.BoardSize): MoveTables {
+  const w = boardSize[0], h = boardSize[1], perRow = w / 2, fields = perRow * h;
+  const field = (col: number, row: number) => // 1-based column and row; -1 when off the board or a light square
+    (col < 1 || col > w || row < 1 || row > h || (col + row) % 2 === 0) ? -1 : (row - 1) * perRow + Math.ceil(col / 2);
+  const up: number[][] = [[-1, -1, -1]], down: number[][] = [[-1, -1, -1]], horizontal: number[][] = [[-1, -1]];
+  for (let f = 1; f <= fields; f++) {
+    const row = Math.ceil(f / perRow), i = (f - 1) % perRow,
+      col = row % 2 === 1 ? 2 * i + 2 : 2 * i + 1;
+    up.push([field(col - 1, row - 1), field(col + 1, row - 1), field(col, row - 2)]);
+    down.push([field(col - 1, row + 1), field(col + 1, row + 1), field(col, row + 2)]);
+    horizontal.push([field(col - 2, row), field(col + 2, row)]);
+  }
+  return { up, down, horizontal };
+}
+
+const moveTablesCache: { [size: string]: MoveTables } = {
+  '10x10': { up: movesUp100, down: movesDown100, horizontal: movesHorizontal100 },
+  '8x8': { up: movesUp64, down: movesDown64, horizontal: movesHorizontal64 }
+};
+
+export function moveTables(boardSize: cg.BoardSize): MoveTables {
+  const k = boardSize[0] + 'x' + boardSize[1];
+  return moveTablesCache[k] || (moveTablesCache[k] = generateMoveTables(boardSize));
+}

@@ -1,7 +1,7 @@
 ﻿import { piotr } from 'draughts'
 import { read } from 'draughtsground/fen';
 import { Key } from 'draughtsground/types'
-import { field2key, movesDown100, movesUp100, movesHorizontal100, movesDown64, movesUp64, movesHorizontal64, opposite } from 'draughtsground/util'
+import { field2key, moveTables, opposite } from 'draughtsground/util'
 
 function key2piotr(key: Key) {
   for (let p in piotr) {
@@ -11,8 +11,10 @@ function key2piotr(key: Key) {
   return '';
 }
 
+// same as UciCharPair on the server: squares 1..50 -> chars 35..84 (86..135 are ambiguities), squares 51..72 -> chars 136..157
 export function key2id(key: Key) {
-  return String.fromCharCode(35 + parseInt(key) - 1);
+  const f = parseInt(key);
+  return String.fromCharCode(f <= 50 ? 35 + f - 1 : 136 + f - 51);
 }
 
 export function calcDests(fen: string, variant: Variant): string {
@@ -22,11 +24,11 @@ export function calcDests(fen: string, variant: Variant): string {
     whitePlays = turnColor === 'white',
     piecesKeys: Key[] = Object.keys(pieces) as Key[];
 
-  const frisianVariant = variant.key === 'frisian' || variant.key === 'frysk',
-    is100 = variant.board.size[0] === 10,
-    movesUp = is100 ? movesUp100 : movesUp64,
-    movesDown = is100 ? movesDown100 : movesDown64,
-    movesHorizontal = is100 ? movesHorizontal100 : movesHorizontal64;
+  const frisianVariant = variant.key === 'frisian' || variant.key === 'frisian8' || variant.key === 'frisian12' || variant.key === 'frysk',
+    tables = moveTables(variant.board.size),
+    movesUp = tables.up,
+    movesDown = tables.down,
+    movesHorizontal = tables.horizontal;
 
   let allDests = '', captures = false;
   for (const key of piecesKeys) {
