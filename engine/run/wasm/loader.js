@@ -15,7 +15,7 @@
  * `new Worker(fileUrl)` and `fetch` on pages opened from disk.  The data a variant needs (networks, opening book)
  * is in separate run-data-*.js scripts next to this one; they are loaded with <script> tags only when a
  * "set-param name=variant" or "set-param name=book value=true" line needs them, and handed to the worker before
- * that line, so Frisian 8x8 and Maleys download nothing more.  RunEngine.preload(variant) starts that early.
+ * that line, so Maleys downloads nothing more.  RunEngine.preload(variant) starts that early.
  */
 (function () {
   'use strict';
@@ -102,7 +102,7 @@
     return Promise.all(files.map(dataFile)).then(function () {});
   };
 
-  // bytes of data a variant needs (0 for frisian8 and maleys10)
+  // bytes of data a variant needs (0 for maleys10)
   R.dataSize = function (variant, book) {
     var v = R.siteVariants[variant] || variant;
     var files = (R.variantFiles[v] || []).concat(book ? (R.bookFiles[v] || []) : []);
