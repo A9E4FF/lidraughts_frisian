@@ -79,6 +79,7 @@ private:
 // positions
 
 void init (const std::string & variant); // frisian8, frisian10, frisian12 or maleys10: rún's set-up for that variant
+void attach (const std::string & variant); // the engine is already set up for `variant` (the Hub build): only the tables
 std::string variant ();
 
 Material material (const Pos & pos);          // pos: White to move

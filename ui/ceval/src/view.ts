@@ -47,6 +47,27 @@ function threatInfo(ctrl: ParentCtrl, threat?: Tree.ClientEval | false): string 
   return t;
 }
 
+// local site, Frisian 8x8 (rún with the endgame databases, engine/run/egdb): the exact value of a position with at
+// most 4 pieces, from RunEngine.probe(); fetched once per position, then the board is redrawn
+const egdbCache: { [fen: string]: string | undefined } = {}; // '' when the database has no value
+function endgameInfo(instance: CevalCtrl, fen: string): VNode | undefined {
+  const re = window.RunEngine;
+  if (!re || !re.probe || instance.variant.key !== 'frisian8') return;
+  const parts = fen.split(':');
+  const pieces = parts.slice(1, 3).reduce((n, p) => n + (p.length > 1 ? p.slice(1).split(',').length : 0), 0);
+  if (pieces > 4) return;
+  if (!(fen in egdbCache)) {
+    egdbCache[fen] = undefined;
+    re.probe('frisian8', fen).then(r => {
+      egdbCache[fen] = r.result === 'win' || r.result === 'loss' ? 'Database: ' + r.result + ' in ' + r.dist + (r.dist === 1 ? ' ply' : ' plies')
+        : (r.result === 'draw' ? 'Database: draw' : '');
+      instance.redraw();
+    });
+  }
+  const text = egdbCache[fen];
+  return text ? h('span.egdb', text) : undefined;
+}
+
 function threatButton(ctrl: ParentCtrl): VNode | null {
   if (ctrl.disableThreatMode && ctrl.disableThreatMode()) return null;
   const node = ctrl.getNode();
@@ -161,7 +182,8 @@ export function renderCeval(ctrl: ParentCtrl): VNode | undefined {
       h('span.info',
         ctrl.gameOver() ? [trans.noarg('gameOver')] :
         (threatMode ? [threatInfo(ctrl, threat)] : localEvalInfo(ctrl, evs))
-      )
+      ),
+      ...(threatMode ? [] : [endgameInfo(instance, ctrl.getNode().fen)])
     ])
   ] : [
     pearl ? h('pearl', [pearl]) : null,

@@ -68,7 +68,8 @@ const pages = [{
   name: 'index.html',
   template: 'index.html',
   bundles: [bundle('lidraughts.deps.js'), bundle('lidraughts.site.js'), 'draughts-rules.min.js', bundle('lidraughts.analyse.js')],
-  local: ['common.js', 'start.js', 'links.js', 'local.js']
+  local: ['common.js', 'start.js', 'links.js', 'local.js'],
+  engine: true
 }, {
   name: 'editor.html',
   template: 'editor.html',
@@ -188,10 +189,20 @@ fs.writeFileSync(path.join(assets, 'local/i18n.js'),
   "lidraughts.quantity = function(c) { return c == 1 ? 'one' : 'other'; };\n" +
   (enTimeago ? enTimeago[1] + '\n' : ''));
 
+// ----- rún (analysis engine): engine/run-engine.js and the data scripts it loads on demand -----
+// Built by engine/run/wasm/build.sh into public/vendor/run. Plain <script> loading, so it works from file://.
+// Only the analysis page needs it.
+
+const runDir = path.join(pub, 'vendor/run');
+const hasRun = exists(path.join(runDir, 'run-engine.js'));
+if (hasRun) copyDir(runDir, path.join(outDir, 'engine'));
+else console.log('note: public/vendor/run is missing, the pages are built without the analysis engine');
+
 // ----- pages -----
 
 for (const page of pages) {
   const tags = page.bundles.map(s => `assets/compiled/${s}`)
+    .concat(page.engine && hasRun ? ['engine/run-engine.js'] : [])
     .concat(['assets/local/i18n.js'])
     .concat(page.local.map(s => `assets/local/${s}`))
     .map(src => `<script src="${src}"></script>`).join('\n');

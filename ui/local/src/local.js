@@ -17,6 +17,10 @@
 
   var li = window.lidraughts, $ = window.jQuery, L = window.lidraughtsLocal;
 
+  // The analysis engine is rún (engine/run-engine.js, WebAssembly), not Scan: ui/ceval starts it through
+  // window.RunEngine, and shows this name next to the evaluation.
+  li.engineName = 'rún';
+
   var frisianIcon = "'"; // PerfType.Frisian.iconChar
 
   function iconOf(v) {

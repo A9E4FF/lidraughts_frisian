@@ -8,11 +8,13 @@ const EVAL_REGEX = new RegExp(''
   + /(?:time=(\S+) )?(?:nps=\S+ )?/.source
   + /pv=\"?([0-9\-xX\s]+)\"?/.source);
 
-const fieldXMap = [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5];
-const fieldYMap = [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10];
+// Squares per row (half the board width): 8x8 has 4, 10x10 has 5, 12x12 has 6. rún plays 8x8, 10x10 and 12x12.
+function squaresPerRow(variant: string): number {
+  return variant === 'frisian8' ? 4 : (variant === 'frisian12' ? 6 : 5);
+}
 
-function scanPieces(fen: string): string[] {
-  const pieces: string[] = new Array<string>(50);
+function scanPieces(fen: string, size: number): string[] {
+  const pieces: string[] = new Array<string>(size);
   const fenParts: string[] = fen.split(':');
   for (let i = 0; i < fenParts.length; i++) {
     if (fenParts[i].length > 1) {
@@ -33,9 +35,9 @@ function scanPieces(fen: string): string[] {
   return pieces;
 }
 
-function scanFen(fen: string): string {
+function scanFen(fen: string, size: number): string {
   let result = fen.slice(0, 1);
-  const pieces = scanPieces(fen);
+  const pieces = scanPieces(fen, size);
   for (let i = 0; i < pieces.length; i++)
     result += pieces[i] !== undefined ? pieces[i] : 'e'
   return result;
@@ -65,6 +67,8 @@ export default class Protocol {
   private stopped: DeferPromise.Deferred<void> | null;
   private curHashSize: number;
   private frisianVariant: boolean;
+  private perRow: number; // squares per row
+  private size: number; // number of squares
   private uciCache: any;
 
   public engineName: string | undefined;
@@ -73,13 +77,24 @@ export default class Protocol {
     this.uciCache = {};
 
     const scanVariant = parseVariant(opts.variant);
-    this.frisianVariant = scanVariant === 'frisian';
+    // rún (local site) also knows the Frisian-like variants frisian8, frisian12 and maleys; same orthogonal moves
+    this.frisianVariant = scanVariant === 'frisian' || scanVariant === 'frisian8' || scanVariant === 'frisian12' || scanVariant === 'maleys';
+    this.perRow = squaresPerRow(scanVariant);
+    this.size = this.perRow * this.perRow * 2;
 
     this.stopped = defer<void>();
     this.stopped.resolve();
 
     // get engine name/version
     this.send('hub');
+
+    if (this.opts.runVariant) {
+      // rún: its WebAssembly build starts with a 16 MB table and no bitbases (scan.ini), and learns the variant here
+      this.curHashSize = 16;
+      this.send('set-param name=variant value=' + this.opts.runVariant);
+      this.send('init');
+      return;
+    }
 
     // tt is initialized by a call to init, so should be initialized first (default to 64 mb)
     const newHashSize = this.opts.hashSize ? (this.opts.hashSize() as number) : 64;
@@ -128,9 +143,12 @@ export default class Protocol {
         multiPv = 1,
         win: number | undefined = undefined;
 
+    const perRow = this.perRow;
+    const fieldX = (f: number) => f % perRow + 1;
+    const fieldY = (f: number) => Math.floor(f / perRow) + 1;
     const walkLine = (pieces: string[], king: boolean, srcF: number, dstF: number, forbiddenDsts?: number[], eyesF?: number, eyesStraight?: boolean): number | undefined => {
-      const srcY = fieldYMap[srcF], srcX = fieldXMap[srcF];
-      const dstY = fieldYMap[dstF], dstX = fieldXMap[dstF];
+      const srcY = fieldY(srcF), srcX = fieldX(srcF);
+      const dstY = fieldY(dstF), dstX = fieldX(dstF);
       const up = dstY > srcY;
       const right = dstX > srcX || (dstX == srcX && srcY % 2 == 0)
       const vertical = this.frisianVariant && dstY !== srcY && dstX === srcX && Math.abs(dstY - srcY) % 2 === 0;
@@ -138,29 +156,29 @@ export default class Protocol {
       let walker = eyesF ? dstF : srcF, steps = 0, touchedDst = false;
       while ((king || steps < 1) && (steps === 0 || eyesF !== undefined || (walker !== dstF && !touchedDst))) {
 
-        const walkerY = fieldYMap[walker];
+        const walkerY = fieldY(walker);
         if (up) {
-          walker += 5;
-          if (vertical) walker += 5;
+          walker += perRow;
+          if (vertical) walker += perRow;
           else if (right) walker += walkerY % 2 == 1 ? 1 : 0;
           else walker += walkerY % 2 == 0 ? -1 : 0;
         } else if (horizontal) {
           if (right) {
-            if (fieldXMap[walker] < 5) walker += 1
+            if (fieldX(walker) < perRow) walker += 1
             else return undefined;
           } else {
-            if (fieldXMap[walker] > 1) walker -= 1
+            if (fieldX(walker) > 1) walker -= 1
             else return undefined;
           }
         } else {
-          walker -= 5;
-          if (vertical) walker -= 5;
+          walker -= perRow;
+          if (vertical) walker -= perRow;
           else if (right) walker += walkerY % 2 == 1 ? 1 : 0;
           else walker += walkerY % 2 == 0 ? -1 : 0;
         }
 
-        if (walker < 0 || walker > 49) return undefined;
-        if (!(horizontal || vertical) && Math.abs(fieldYMap[walker] - walkerY) !== 1) return undefined;
+        if (walker < 0 || walker >= this.size) return undefined;
+        if (!(horizontal || vertical) && Math.abs(fieldY(walker) - walkerY) !== 1) return undefined;
 
         if (pieces[walker]) {
           if (walker !== dstF)
@@ -227,7 +245,7 @@ export default class Protocol {
         let uci: string[] = [(orig + 1).toString()];
         if (fields.length > 3 && moveNr === 1) { // full uci information is only relevant for the first move
           //captures can appear in any order, so try until we find a line that captures everything
-          const sequence = tryCaptures(scanPieces(this.work!.currentFen), fields.slice(2), orig, dest);
+          const sequence = tryCaptures(scanPieces(this.work!.currentFen, this.size), fields.slice(2), orig, dest);
           if (sequence) uci = uci.concat(sequence.map(m => (m + 1).toString()));
         } else uci.push((dest + 1).toString());
         const result =  uci.join('x');
@@ -300,9 +318,9 @@ export default class Protocol {
     }
     //this.send('setoption name MultiPV value ' + this.work.multiPv);
 
-    let command = `pos pos=${scanFen(this.work.initialFen)}`;
+    let command = `pos pos=${scanFen(this.work.initialFen, this.size)}`;
 
-    if (this.frisianVariant) {
+    if (this.frisianVariant && !this.opts.runVariant) { // rún has no wolf parameter
       const kingMoves = readKingMoves(this.work.initialFen)
       if ((kingMoves?.black.key && kingMoves?.black.count) || (kingMoves?.white.key && kingMoves?.white.count)) {
         let wolf = ''

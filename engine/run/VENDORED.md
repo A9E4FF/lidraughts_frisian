@@ -7,7 +7,7 @@ and `UPSTREAM.md`.
 | | |
 |---|---|
 | Source | https://github.com/A9E4FF/run (read only for this project) |
-| Commit | `d2d714cd3bf519f4926fea9cea7795978867dae2` (2026-12-03, "Merge the empty base into the engine port") |
+| Commit | `d2d714cd3bf519f4926fea9cea7795978867dae2` (2026-12-03, "Merge the empty base into the engine port"); 8 x 8 network and `nnet8` from `415d343` (branch `claude/project-thread-cac0xc`, "Add trained 8 x 8 Frisian network (round 2)") |
 | Vendored | 2026-12-03 |
 
 ## What was copied
@@ -22,14 +22,14 @@ and `UPSTREAM.md`.
 Not copied: `docs/` (the 10 x 10 project's notes), `tools/hub_match_patch/` (a patch for an external match tool).
 
 The data files are committed as plain files (no Git LFS, the repository does not use it); all are below GitHub's
-50 MB warning size: `data/eval_frisian12.net` 11.2 MB, `tools/legacy/data/eval_frisian` 8.5 MB,
+50 MB warning size: `data/eval_frisian12.net` 11.2 MB, `data/eval_frisian8.net` 7.6 MB, `tools/legacy/data/eval_frisian` 8.5 MB,
 `data/eval_frisian10.net` 7.7 MB, `data/book_frisian10` 5.2 MB.
 
 ## Site variant → rún variant
 
 | Site key (lidraughts_frisian) | rún `variant` | Board | Evaluation |
 |---|---|---|---|
-| `frisian8` | `frisian8` | 8 x 8, 3 rows of men | material only |
+| `frisian8` | `frisian8` | 8 x 8, 3 rows of men | network `data/eval_frisian8.net` (round 2 of self-play, from A9E4FF/run `415d343`) |
 | `frisian` | `frisian10` | 10 x 10, 4 rows | network `data/eval_frisian10.net`, book `data/book_frisian10` |
 | `frisian12` | `frisian12` | 12 x 12, 5 rows | network `data/eval_frisian12.net` |
 | `maleys` | `maleys10` | 10 x 10, 4 rows | material only |
@@ -84,6 +84,14 @@ Every patch is marked `lidraughts_frisian` in a comment where it is not obvious.
    move generation are unchanged.
 5. **Paths for the new layout**: `tools/check_walk.py` finds the reference in `../rules` (upstream `../../rules`);
    `tests/run_all.sh` uses `engine/run` as its root.
+
+7. **8 x 8 network** (task "Bring 8x8 network into the site"): `src/nnet8.cpp` and `src/nnet8.hpp` copied unchanged
+   from A9E4FF/run `415d343` (`engine/src/`), `data/eval_frisian8.net` from the same commit (trained by the person,
+   round 2 of self-play, about 83 % against material at depth 6 over 400 games). `src/eval.cpp`: the `frisian8`
+   branch loads the network and scores with it (`dense8`, the dense square numbers the network uses); a missing file
+   falls back to material. Maleys stays material only, so the Maleys branch of the upstream evaluation is not copied.
+   `src/Makefile` builds `nnet8.o`; `wasm/build.sh` compiles `nnet8`; `wasm/pack.js` ships `eval_frisian8.net`.
+   Re-copy these files when A9E4FF/run trains a new 8 x 8 network, and keep the evaluation hook in `eval.cpp` in step.
 
 New files: `VENDORED.md`, `build.sh`, `.gitignore` (build products), `tests/hub_variant.sh`, and `egdb/` (endgame
 database generator, probe and checks for Frisian 8x8, see `egdb/README.md`; its only change in `src/` is patch 4).

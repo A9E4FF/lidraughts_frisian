@@ -35,7 +35,10 @@ form adapters) are shared; `src/local.js` and `src/editor.js` are the page scrip
 Not stored: saved games and the board theme. Only the last variant is remembered, in
 `localStorage` (ignored when the browser refuses it).
 
-Local engine analysis is not wired yet (the ceval toggle still points at Scan).
+Engine analysis: `public/vendor/run` (rún as WebAssembly, `engine/run/wasm`) is copied to `engine/` and
+`engine/run-engine.js` is loaded with a `<script>` tag. `ui/ceval` then starts its workers through
+`window.RunEngine.createWorker()` instead of Scan's `vendor/scan/*.wasm.js` (all four variants; `engine/` is
+only loaded for the variant in use: 8x8 about 10 MB, 10x10 about 11 MB, 12x12 about 10 MB; Maleys needs no data).
 
 ## Build and test
 

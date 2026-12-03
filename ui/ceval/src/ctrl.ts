@@ -31,7 +31,7 @@ export default function(opts: CevalOpts): CevalCtrl {
   const infinite = storedProp('ceval.infinite', false);
   let curEval: Tree.ClientEval | undefined = undefined;
   const enableStorage = li.storage.makeBoolean(storageKey('client-eval-enabled'));
-  const allowed = prop(opts.variant.key !== 'russian' && opts.variant.key !== 'brazilian');
+  const allowed = prop(opts.variant.key !== 'russian' && opts.variant.key !== 'brazilian' && (!window.RunEngine || !!window.RunEngine.siteVariants[opts.variant.key]));
   const enabled = prop(opts.possible && allowed() && enableStorage.get() && !document.hidden);
   let started: Started | false = false;
   let lastStarted: Started | false = false; // last started object (for going deeper even if stopped)
@@ -39,15 +39,23 @@ export default function(opts: CevalOpts): CevalCtrl {
   const isDeeper = prop(false);
 
   const scanVariant = parseVariant(opts.variant.key);
+  // local site: rún (WebAssembly, runs from file://) replaces Scan; window.RunEngine comes from vendor/run/run-engine.js
+  const runEngine = window.RunEngine;
+  const runVariant = runEngine && runEngine.siteVariants[opts.variant.key];
   const scanPath = 'vendor/scan/scan';
+  // rún's Maleys search is very slow (about 1 minute to depth 6 from the start), so show its early depths
+  const workerMinDepth = runVariant === 'maleys10' ? 2 : minDepth;
   const pool = new Pool({
     asmjs: li.assetUrl(scanPath + '_' + scanVariant + '.js', {sameDomain: true}),
     pnacl: pnaclSupported && li.assetUrl(scanPath + '.nmf'),
     wasm: wasmSupported && li.assetUrl(scanPath + '_' + scanVariant + '.wasm.js', {sameDomain: true}),
+    createWorker: runVariant ? () => runEngine!.createWorker() : undefined,
+    workers: runVariant ? 1 : undefined, // each worker keeps its own copy of the network
     onCrash: opts.onCrash
   }, {
-    minDepth,
+    minDepth: workerMinDepth,
     variant: opts.variant.key,
+    runVariant,
     threads: pnaclSupported && threads,
     hashSize: pnaclSupported && hashSize
   });
