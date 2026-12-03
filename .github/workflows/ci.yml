@@ -96,3 +96,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build natively and run perft, Python reference and Hub variant checks
         run: sh engine/run/build.sh check
+
+  egdb:
+    name: Endgame databases, Frisian 8x8 (engine/run/egdb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate 2-4 pieces and run the checks (successor consistency, Python reference, rún search, hand positions)
+        run: sh engine/run/egdb/build.sh 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frisian8-egdb
+          path: engine/run/egdb/data/frisian8-egdb.tar.xz
+          retention-days: 30

@@ -79,10 +79,14 @@ Every patch is marked `lidraughts_frisian` in a comment where it is not obvious.
 3. **`scan.ini` comment**: upstream said "maleys10 is not implemented yet"; it is (perft 9, 25, 128, 606, 3091 and
    200 random games match the Python reference), so the comment now lists all four variants. The INI reader only
    accepts one comment line before a setting.
-4. **Paths for the new layout**: `tools/check_walk.py` finds the reference in `../rules` (upstream `../../rules`);
+4. **King-move counter setter** (`src/pos.hpp`, for the endgame databases): `Pos::set_king_moves(side, wolf, count)`
+   sets a side's three-move counter on a position built from its pieces. Nothing in the engine calls it; search and
+   move generation are unchanged.
+5. **Paths for the new layout**: `tools/check_walk.py` finds the reference in `../rules` (upstream `../../rules`);
    `tests/run_all.sh` uses `engine/run` as its root.
 
-New files: `VENDORED.md`, `build.sh`, `.gitignore` (build products), `tests/hub_variant.sh`.
+New files: `VENDORED.md`, `build.sh`, `.gitignore` (build products), `tests/hub_variant.sh`, and `egdb/` (endgame
+database generator, probe and checks for Frisian 8x8, see `egdb/README.md`; its only change in `src/` is patch 4).
 
 ## Updating from upstream
 
