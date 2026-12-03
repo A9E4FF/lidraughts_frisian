@@ -1,20 +1,19 @@
 // Self-play data generator for training the evaluation.
 //
-//   datagen --out samples.bin --games 1000 --depth 8 --seed 1
-//   datagen --out D:/data/gen1 --processes 9 --games 3000 --depth 8 --seed 100 --openings book.txt
+//   datagen --variant frisian10 --out samples.bin --games 1000 --depth 8 --seed 1
+//   datagen --variant maleys10 --out D:/data/gen1 --processes 9 --games 3000 --depth 8 --seed 100 --openings book.txt
 //     (starts 9 copies of itself; --out is then a prefix, files <out>_<seed>.bin / .log)
 //           [--openings book.txt] [--random-plies 4] [--random-prob 0.05]
 //           [--tt 22] [--max-plies 400] [--adjudicate 6.0]
 //
-// Plays Frisian games of the engine against itself; one process = one search thread.
-// --processes P starts P copies of the program in parallel (Windows and Linux).  For every position where the side to move
-// has no capture (a quiet position) it stores the search score and, after the game, the
-// result, as nn10::Sample records.
+// --variant: frisian8, frisian10 or maleys10 (default frisian10).  The engine's evaluation for that variant is
+// used: data/eval_frisian8.net (nnet8), data/eval_frisian10.net or data/eval_maleys10.net (nnet10); a variant
+// without its file plays on material.  Run it from the engine folder.
 //
-// Two builds exist (see tools/Makefile):
-//   datagen         links the engine's own evaluation (needs data/eval_frisian.net)
-//   datagen_legacy  links the original Scan 3.1 pattern evaluation, only to produce the very
-//                   first labels; run it from scan/tools/legacy (needs data/eval_frisian there)
+// Plays games of the engine against itself; one process = one search thread.
+// --processes P starts P copies of the program in parallel (Windows and Linux).  For every position where the side to move
+// has no capture (a quiet position) it stores the search score and, after the game, the result, as nn10::Sample
+// records (the same record for every board size; 8 x 8 positions use the dense bit numbering, see sparse_bits).
 //
 // Openings: a text file with one FEN per line (see bookdump); one is picked at random per game.
 // Without --openings the games start from the standard position after --random-plies random moves.
@@ -48,21 +47,28 @@
 #include "libmy.hpp"
 #include "list.hpp"
 #include "move.hpp"
+#include "mobility.hpp"
 #include "nnet10.hpp"
 
-// bits of a position in the 10 x 10 network's layout (Scan's 64-bit sparse layout)
-static uint64 sparse10 (Bit b) {
-   uint64 r = 0;
-   for (Square sq : b) r |= uint64(1) << nn10::bit_of_dense(square_dense(sq));
-   return r;
-}
 #include "pos.hpp"
 #include "score.hpp"
 #include "search.hpp"
 #include "tt.hpp"
 #include "var.hpp"
 
+// bits of a position in the layout of the network for the board size: 10 x 10 uses Scan's 64-bit sparse
+// layout (nnet10), 8 x 8 the dense numbering (nnet8)
+static uint64 sparse_bits (Bit b) {
+   uint64 r = 0;
+   for (Square sq : b) {
+      int d = square_dense(sq);
+      r |= uint64(1) << (var::Board_Size == 8 ? d : nn10::bit_of_dense(d));
+   }
+   return r;
+}
+
 struct Settings {
+   std::string variant = "frisian10";
    std::string out;
    std::string openings;
    int games = 100;
@@ -143,6 +149,7 @@ static int launch(const Settings & set, const std::vector<std::string> & args, c
 struct Record {
    nn10::Sample sample;
    int turn;
+   int own = 0, opp = 0;   // Maleys: legal-move counts of the side to move and of the opponent
 };
 
 static int result_for(int winner, int turn) { // winner: 0 white, 1 black, -1 draw
@@ -161,7 +168,8 @@ int main(int argc, char * argv[]) {
          if (i + 1 >= argc) { std::cerr << "missing value for " << a << "\n"; std::exit(2); }
          return argv[++i];
       };
-      if (a == "--out") set.out = next();
+      if (a == "--variant") set.variant = next();
+      else if (a == "--out") set.out = next();
       else if (a == "--openings") set.openings = next();
       else if (a == "--games") set.games = std::atoi(next().c_str());
       else if (a == "--depth") set.depth = std::atoi(next().c_str());
@@ -176,7 +184,11 @@ int main(int argc, char * argv[]) {
       else { std::cerr << "unknown option " << a << "\n"; return 2; }
    }
 
-   if (set.out.empty()) { std::cerr << "usage: datagen --out samples.bin [--games N] [--depth D] [--seed S] [--openings file] [--processes P]\n"; return 2; }
+   if (set.out.empty()) { std::cerr << "usage: datagen --variant V --out samples.bin [--games N] [--depth D] [--seed S] [--openings file] [--processes P]\n"; return 2; }
+   if (set.variant != "frisian8" && set.variant != "frisian10" && set.variant != "maleys10") {
+      std::cerr << "unknown variant " << set.variant << " (frisian8, frisian10, maleys10)\n";
+      return 2;
+   }
 
    if (set.processes > 1) return launch(set, args, argv[0]);
 
@@ -196,24 +208,23 @@ int main(int argc, char * argv[]) {
       if (openings.empty()) { std::cerr << "no openings in " << set.openings << "\n"; return 1; }
    }
 
-   // engine init (same order as Scan's main)
+   // engine init (same order as main.cpp: variant first, then the tables)
 
-   bit::init();
-   hash::init();
-   pos::init();
    var::init();
-   bb::index_init();
-   bb::comp_init();
-   ml::rand_init();
-
-   var::set("variant", "frisian");
+   var::set("variant", set.variant);
    var::set("book", "false");
    var::set("threads", "1");
    var::set("bb-size", "0");
    var::set("tt-size", std::to_string(set.tt));
    var::update();
 
-   bit::init(); // depends on the variant
+   bit::init();
+   hash::init();
+   pos::init();
+   bb::index_init();
+   bb::comp_init();
+   ml::rand_init();
+
    eval_init();
    G_TT.set_size(var::TT_Size);
 
@@ -253,8 +264,10 @@ int main(int argc, char * argv[]) {
          const Node & node = nodes.back();
          const Pos & pos = node;
 
-         if (pos::is_end(pos)) { // side to move has no move: it loses
-            winner = (pos.turn() == White) ? 1 : 0;
+         if (pos::is_end(pos)) { // side to move has no move: it loses, but in Maleys it wins while it still has pieces
+            bool stuck_wins = var::Variant == var::Maleys && pos.side(pos.turn()) != 0;
+            int turn_side = (pos.turn() == White) ? 0 : 1;
+            winner = stuck_wins ? turn_side : 1 - turn_side;
             break;
          }
          if (node.is_end()) { winner = -1; break; } // repetition
@@ -291,15 +304,16 @@ int main(int argc, char * argv[]) {
 
                Record r;
                r.turn = (pos.turn() == White) ? 0 : 1;
-               r.sample.wm = sparse10(pos.wm());
-               r.sample.bm = sparse10(pos.bm());
-               r.sample.wk = sparse10(pos.wk());
-               r.sample.bk = sparse10(pos.bk());
+               r.sample.wm = sparse_bits(pos.wm());
+               r.sample.bm = sparse_bits(pos.bm());
+               r.sample.wk = sparse_bits(pos.wk());
+               r.sample.bk = sparse_bits(pos.bk());
                r.sample.turn = (uint8_t) r.turn;
                r.sample.count[0] = (uint8_t) pos.count(White);
                r.sample.count[1] = (uint8_t) pos.count(Black);
                r.sample.score = (int16_t) sc;
                r.sample.result = 0;
+               if (var::Variant == var::Maleys) mob::counts(pos, r.own, r.opp);
                records.push_back(r);
             }
 
@@ -317,7 +331,17 @@ int main(int argc, char * argv[]) {
       }
 
       for (Record & r : records) r.sample.result = (int8_t) result_for(winner, r.turn);
-      for (const Record & r : records) std::fwrite(&r.sample, sizeof(nn10::Sample), 1, out);
+      for (const Record & r : records) {
+         if (var::Variant == var::Maleys) { // Maleys records carry the mobility counts (see nnet10.hpp, SampleM)
+            nn10::SampleM m;
+            m.s = r.sample;
+            m.own = uint8_t(std::min(r.own, 255));
+            m.opp = uint8_t(std::min(r.opp, 255));
+            std::fwrite(&m, sizeof(nn10::SampleM), 1, out);
+         } else {
+            std::fwrite(&r.sample, sizeof(nn10::Sample), 1, out);
+         }
+      }
       std::fflush(out);
 
       positions += (long long) records.size();

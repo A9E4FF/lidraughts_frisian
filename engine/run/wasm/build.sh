@@ -15,7 +15,7 @@ BUILD=${BUILD:-$WASM/build}
 mkdir -p "$BUILD" "$OUT"
 
 # src/Makefile's objects, with thread.cpp (stdin thread) replaced by input_wasm.cpp; no dxp/socket server in the browser
-SRCS="bb_stub bit book common dxp eval nnet8 nnet10 nnet12 fen game gen gen_malays hash hub libmy list main move pos
+SRCS="bb_stub bit blockade book common dxp eval mobility nnet8 nnet10 nnet12 fen game gen gen_malays hash hub libmy list main move pos
       score search socket sort tt util var"
 
 CXXFLAGS="-std=c++14 -fno-rtti -O3 -DNDEBUG -fwasm-exceptions -I$RUN/src"

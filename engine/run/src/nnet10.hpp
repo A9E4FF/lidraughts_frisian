@@ -100,6 +100,31 @@ struct Sample {
 };
 #pragma pack(pop)
 
+// Maleys: mobility table (see mobility.hpp).  The score is the network's score plus table[own][opp],
+// where own and opp are the legal-move counts of the side to move and of the opponent, each capped at Mob_Cap - 1.
+// Saved in a file with magic FNET0011 (net_save_mob); an FNET0001 file loads with an all-zero table.
+
+#define NN_HAS_MOBILITY 1
+
+const int Mob_Cap = 16;
+
+struct Mobility {
+   float table[Mob_Cap][Mob_Cap];   // in men
+};
+
+float mob_value (const Mobility & m, int own, int opp);
+bool  net_load_mob (Net & net, Mobility & mob, const std::string & file_name, std::string & error);
+bool  net_save_mob (const Net & net, const Mobility & mob, const std::string & file_name);
+
+// Maleys training record: the sample plus the mobility counts of the position (datagen writes these)
+#pragma pack(push, 1)
+struct SampleM {
+   Sample  s;
+   uint8_t own;
+   uint8_t opp;
+};
+#pragma pack(pop)
+
 inline RawPos to_raw (const Sample & s) {
    RawPos p;
    p.wm = s.wm; p.bm = s.bm; p.wk = s.wk; p.bk = s.bk;
