@@ -21,6 +21,9 @@
   li.assetUrl = function(path) {
     return 'assets/' + path;
   };
+  // The analysis engine is rún (engine/run-engine.js, WebAssembly), not Scan: ui/ceval starts it through
+  // window.RunEngine, and shows this name next to the evaluation.
+  li.engineName = 'rún';
   // The default site socket would try to connect to /socket/v3.
   window.customWS = true;
   // No server to talk to: only scripts may be loaded (they go through <script> tags, which work

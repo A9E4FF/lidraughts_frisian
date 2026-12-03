@@ -146,9 +146,18 @@ fs.writeFileSync(path.join(assets, 'local/i18n.js'),
   "lidraughts.quantity = function(c) { return c == 1 ? 'one' : 'other'; };\n" +
   (enTimeago ? enTimeago[1] + '\n' : ''));
 
+// ----- rún (analysis engine): engine/run-engine.js and the data scripts it loads on demand -----
+// Built by engine/run/wasm/build.sh into public/vendor/run. Plain <script> loading, so it works from file://.
+
+const runDir = path.join(pub, 'vendor/run');
+const hasRun = exists(path.join(runDir, 'run-engine.js'));
+if (hasRun) copyDir(runDir, path.join(outDir, 'engine'));
+else console.log('note: public/vendor/run is missing, the page is built without the analysis engine');
+
 // ----- index.html -----
 
 const tags = scripts.map(s => `assets/compiled/${s}`)
+  .concat(hasRun ? ['engine/run-engine.js'] : [])
   .concat(['assets/local/i18n.js', 'assets/local/local.js'])
   .map(src => `<script src="${src}"></script>`).join('\n');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
