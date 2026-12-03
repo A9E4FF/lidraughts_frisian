@@ -32,9 +32,8 @@ case class Tags(value: List[Tag]) extends AnyVal {
 
   def variant: Option[draughts.variant.Variant] =
     apply(_.GameType).fold(apply(_.Variant) flatMap draughts.variant.Variant.byName) {
-      case Tags.GameTypeRegex(t, _*) => parseIntOption(t) match {
-        case Some(gameType) => draughts.variant.Variant byGameType gameType
-        case _ => None
+      case Tags.GameTypeRegex(t, _, w, h, _*) => parseIntOption(t) flatMap { gameType =>
+        Tags.officialVariant(gameType, Option(w) flatMap parseIntOption, Option(h) flatMap parseIntOption)
       }
       case _ => None
     }
@@ -76,7 +75,19 @@ object Tags {
   val tagIndex: Map[TagType, Int] = sevenTagRoster.zipWithIndex.toMap
 
   private val DateRegex = """(\d{4}|\?{4})\.(\d\d|\?\?)\.(\d\d|\?\?)""".r
-  private val GameTypeRegex = """([0-9]+)(,[WB],[0-9]+,[0-9]+,[ANS][0123](,[01])?)?""".r
+  private val GameTypeRegex = """([0-9]+)(,[WB],([0-9]+),([0-9]+),[ANS][0123](,[01])?)?""".r
+
+  /**
+   * PDN GameType "40" is 10x10 Frisian; the board size in the optional fields tells 8x8 and 12x12
+   * apart (`40,W,8,8,N2,0`, `40,W,12,12,N2,0`). Other numbers are lidraughts' internal gameTypes.
+   */
+  private def officialVariant(gameType: Int, width: Option[Int], height: Option[Int]): Option[draughts.variant.Variant] =
+    if (gameType == 40 && width.isDefined && width == height) width match {
+      case Some(8) => draughts.variant.Variant(draughts.variant.Variant.Reserved.Frisian8.key)
+      case Some(12) => draughts.variant.Variant(draughts.variant.Variant.Reserved.Frisian12.key)
+      case _ => draughts.variant.Variant byGameType gameType
+    }
+    else draughts.variant.Variant byGameType gameType
 }
 
 object Tag {
