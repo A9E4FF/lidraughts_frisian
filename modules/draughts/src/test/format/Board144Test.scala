@@ -1,7 +1,7 @@
 package draughts
 package format
 
-import draughts.variant.Test144
+import draughts.variant.Frisian12
 
 class Board144Test extends DraughtsTest {
 
@@ -61,7 +61,7 @@ class Board144Test extends DraughtsTest {
       } must beTrue
     }
     "have 12 long diagonal squares from 67 to 6" in {
-      val board = Board(P.all.map(_ -> Piece(White, Man)), Test144)
+      val board = Board(P.all.map(_ -> Piece(White, Man)), Frisian12)
       board.actors.values.filter(_.onLongDiagonal).map(_.pos.fieldNumber).toList.sorted must_==
         List(6, 12, 17, 23, 28, 34, 39, 45, 50, 56, 61, 67)
     }
@@ -127,55 +127,55 @@ class Board144Test extends DraughtsTest {
   "Forsyth on 12x12" should {
     val fen = "W:W43,61,67,72,K55:B1,6,12,K30,G33,P38"
     "round-trip a position" in {
-      val sit = Forsyth.<<@(Test144, fen).get
+      val sit = Forsyth.<<@(Frisian12, fen).get
       sit.board.pieces.size must_== 11
       sit.board(72) must_== Some(Piece(White, Man))
       sit.board(55) must_== Some(Piece(White, King))
       sit.board(33) must_== Some(Piece(Black, GhostMan))
       Forsyth.exportBoard(sit.board) must_== "W43,K55,61,67,72:B1,6,12,K30,G33,P38"
-      Forsyth.<<@(Test144, "W:" + Forsyth.exportBoard(sit.board)).map(_.board.pieces) must_== Some(sit.board.pieces)
+      Forsyth.<<@(Frisian12, "W:" + Forsyth.exportBoard(sit.board)).map(_.board.pieces) must_== Some(sit.board.pieces)
     }
     "round-trip the full 5-row start position" in {
       val start = "W:W" + (43 to 72).mkString(",") + ":B" + (1 to 30).mkString(",")
-      val sit = Forsyth.<<@(Test144, start).get
+      val sit = Forsyth.<<@(Frisian12, start).get
       sit.board.pieces.size must_== 60
       "W:" + Forsyth.exportBoard(sit.board) must_== start
       // the 12x12 men move up one step diagonally: 6 men on row 8 with 11 moves in total
       sit.validMoves.values.flatten.size must_== 11
     }
     "ignore squares past 72" in {
-      Forsyth.<<@(Test144, "W:W73,72:B1").map(_.board.pieces.size) must_== Some(2)
+      Forsyth.<<@(Frisian12, "W:W73,72:B1").map(_.board.pieces.size) must_== Some(2)
     }
     "export the scan position with 72 squares" in {
-      Forsyth.exportScanPosition(Forsyth.<<@(Test144, fen)).length must_== 73
+      Forsyth.exportScanPosition(Forsyth.<<@(Frisian12, fen)).length must_== 73
     }
   }
 
   "Moves on 12x12" should {
     "go diagonally forward from a centre square" in {
-      val sit = Forsyth.<<@(Test144, "W:W33:B1").get
+      val sit = Forsyth.<<@(Frisian12, "W:W33:B1").get
       sit.validMoves.get(P.posAt(33).get).map(_.map(_.dest.fieldNumber).sorted) must_== Some(List(26, 27))
     }
     "capture orthogonally across squares 51..72" in {
-      val sit = Forsyth.<<@(Test144, "W:W70:B58,1").get
+      val sit = Forsyth.<<@(Frisian12, "W:W70:B58,1").get
       val moves = sit.validMoves.values.flatten.toList
       moves.map(m => m.orig.fieldNumber -> m.dest.fieldNumber) must_== List(70 -> 46)
     }
     "play a move from Uci" in {
-      val sit = Forsyth.<<@(Test144, "W:W61:B1").get
+      val sit = Forsyth.<<@(Frisian12, "W:W61:B1").get
       Uci("6155").flatMap(_.apply(sit).toOption).map(m => Forsyth.exportBoard(m.after)) must_== Some("W55:B1")
     }
   }
 
   "PDN move parser" should {
     "accept squares 51..72 on 12x12" in {
-      pdn.Parser.MoveParser("61-55", Test144) must beSuccess
-      pdn.Parser.MoveParser("70x46", Test144) must beSuccess
-      pdn.Parser.MoveParser("72x60x48", Test144) must beSuccess
+      pdn.Parser.MoveParser("61-55", Frisian12) must beSuccess
+      pdn.Parser.MoveParser("70x46", Frisian12) must beSuccess
+      pdn.Parser.MoveParser("72x60x48", Frisian12) must beSuccess
     }
     "reject squares the board does not have" in {
       pdn.Parser.MoveParser("51-46", draughts.variant.Frisian) must beFailure
-      pdn.Parser.MoveParser("73-67", Test144) must beFailure
+      pdn.Parser.MoveParser("73-67", Frisian12) must beFailure
     }
     "still parse 10x10 moves" in {
       pdn.Parser.MoveParser("32-28", draughts.variant.Frisian) must beSuccess
@@ -186,8 +186,8 @@ class Board144Test extends DraughtsTest {
   "Hash" should {
     "tell apart squares 65..72 from squares 1..8" in {
       // with a 64-square stride a black man on 65 and a white man on 1 shared a Zobrist mask
-      val a = Forsyth.<<@(Test144, "W:W72:B65").get
-      val b = Forsyth.<<@(Test144, "W:W72,1:B").get
+      val a = Forsyth.<<@(Frisian12, "W:W72:B65").get
+      val b = Forsyth.<<@(Frisian12, "W:W72,1:B").get
       Hash(a).toList must_!= Hash(b).toList
     }
     "still hash 10x10 positions" in {
