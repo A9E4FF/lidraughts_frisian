@@ -70,6 +70,25 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
         return true;
       });
       if (!moved) { over = true; break; }
+      // a multi-capture may need more clicks: while it is still the human's turn, keep finishing it
+      for (let k = 0; k < 12; k++) {
+        const more = await page.waitForFunction(h => {
+          const c = window.lidraughts.localAnalyse.ctrl();
+          return c.gameOver() || c.turnColor() !== h || (c.draughtsground.state.movable.dests && Object.keys(c.draughtsground.state.movable.dests).length > 0);
+        }, human, { timeout: left() }).then(() => true, () => false);
+        if (!more) break;
+        const again = await page.evaluate(h => {
+          const c = window.lidraughts.localAnalyse.ctrl();
+          if (c.gameOver() || c.turnColor() !== h) return false;
+          const d = c.draughtsground.state.movable.dests || {}, o = Object.keys(d)[0];
+          if (o === undefined) return false;
+          if (c.node.destsUci && c.node.destsUci.length) c.playUci(c.node.destsUci.reduce((a, b) => (b.length > a.length ? b : a)));
+          else c.sendMove(o, d[o][0]);
+          return true;
+        }, human);
+        if (!again) break;
+        await page.waitForTimeout(300);
+      }
       console.log(`${key}: human move ${plies + 1}, ply ${ply0} -> ${ply0 + 1}`);
       plies++;
       // rún: its reply (or the end of the game)
