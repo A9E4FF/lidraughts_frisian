@@ -55,6 +55,40 @@ jobs:
           export PATH="$PWD/node_modules/.bin:$PATH"
           ./ui/build dev
 
+  local-site:
+    name: Local site (analysis board from file://)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: sbt/setup-sbt@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Build the UI and the rules JS, then assemble dist/local-site
+        run: |
+          npm install -g yarn@1.22.22
+          ui/local/build.sh --full
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Playwright with Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: Play three moves from file:// in headless Chromium
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/smoke.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-site-screenshots
+          path: dist/local-site-screenshots/
+
   engine:
     name: rún engine (engine/run)
     runs-on: ubuntu-latest

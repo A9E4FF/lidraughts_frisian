@@ -14,7 +14,12 @@ object Helpers {
     "key" -> v.key,
     "id" -> v.id,
     "name" -> v.name,
+    "short" -> v.shortName,
+    "gameType" -> v.gameType,
     "boardSize" -> v.boardSize.width,
+    // same shape as the server's variant JSON (game JsonView boardSizeWriter), read by the analysis board
+    "board" -> obj("key" -> v.boardSize.key, "size" -> Arr(v.boardSize.sizes map fromInt)),
+    "visible" -> Variant.isVisible(v),
     "initialFen" -> v.initialFen
   )
 
