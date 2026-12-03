@@ -18,7 +18,7 @@ import org.specs2.specification.core.Fragment
 class PerftTest extends DraughtsTest {
 
   /** Variant keys whose counts must match. */
-  val enabled: Set[String] = Set("frisian", "frisian8")
+  val enabled: Set[String] = Set("frisian", "frisian8", "maleys")
 
   /** Site variant key -> (rún variant, start position node counts from depth 1). */
   val startCounts: List[(String, String, List[Long])] = List(
