@@ -1,0 +1,24 @@
+# Windows build (MinGW-w64 g++ in PATH, e.g. MSYS2 "ucrt64"/"mingw64"; `mingw32-make -f Makefile.win`).
+# Produces standalone .exe files (statically linked, no DLLs needed):
+#   gen_launcher.exe   double-click launcher for the parallel self-play data generator
+#   datagen.exe        generator, labels from the network (run from scan\)
+#   datagen_legacy.exe generator, labels from the original Scan evaluation (round 0)
+#   trainer.exe
+SRC = ../src
+ENGINE = $(filter-out $(SRC)/main.cpp, $(wildcard $(SRC)/*.cpp))
+NOEVAL = $(filter-out $(SRC)/eval.cpp, $(ENGINE))
+CXXF = -std=c++14 -fno-rtti -O2 -mpopcnt -mbmi2 -pthread -DNDEBUG -I$(SRC) -static
+LIBS = -lws2_32
+
+all: gen_launcher.exe datagen.exe datagen_legacy.exe trainer.exe
+
+gen_launcher.exe: gen_launcher.cpp
+	g++ -std=c++14 -O2 -static -o $@ $<
+datagen.exe: datagen.cpp $(ENGINE)
+	g++ $(CXXF) -o $@ $^ $(LIBS)
+datagen_legacy.exe: datagen.cpp legacy/eval_legacy.cpp $(NOEVAL)
+	g++ $(CXXF) -o $@ $^ $(LIBS)
+trainer.exe: trainer.cpp $(SRC)/nnet.cpp
+	g++ -std=c++14 -O3 -pthread -static -I$(SRC) -o $@ $^
+clean:
+	del /Q *.exe

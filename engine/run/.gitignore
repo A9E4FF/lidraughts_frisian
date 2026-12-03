@@ -1,0 +1,10 @@
+# build products (sh build.sh)
+/scan
+/src/*.o
+/src/.depend
+/tools/perft
+/tools/difftest
+/tools/bookdump
+/tools/datagen
+/tools/trainer
+/tools/match72
