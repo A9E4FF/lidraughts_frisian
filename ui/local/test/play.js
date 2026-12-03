@@ -72,7 +72,11 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
       await page.waitForFunction(p => {
         const c = window.lidraughts.localAnalyse.ctrl();
         return c.node.ply > p + 1 || c.gameOver() || c.node.threefold;
-      }, ply0, { timeout: left() }).catch(() => problems.push(`${key}: no reply from rún within 4 minutes`));
+      }, ply0, { timeout: left() }).catch(async () => {
+        const d = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); const e = c.node.ceval;
+          return { ply: c.node.ply, turn: c.turnColor(), fen: c.node.fen, ceval: !!c.ceval.enabled(), depth: e && e.depth, maxDepth: e && e.maxDepth, millis: e && e.millis, pv: e && e.pvs && e.pvs[0].moves.slice(0, 4), practice: !!c.practice }; });
+        problems.push(`${key}: no reply from rún before the 5-minute cap: ${JSON.stringify(d)}`);
+      });
       over = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); return !!(c.gameOver() || c.node.threefold); });
       if (over) break;
       plies++;
