@@ -65,6 +65,10 @@ public:
    Square wolf  (Side sd) const { return square_make(m_wolf[sd]); }
    int    count (Side sd) const { return m_count[sd]; }
 
+   // lidraughts_frisian (egdb): set a side's king-move counter (the Frisian three-move limit) on a position
+   // built from its pieces, e.g. from an endgame database index; count 0 clears it
+   void set_king_moves (Side sd, Square wolf, int count) { m_wolf[sd] = count != 0 ? int(wolf) : -1; m_count[sd] = count; }
+
 private:
 
    Pos (Bit man, Bit king, Bit white, Bit black, Bit all, Side turn);

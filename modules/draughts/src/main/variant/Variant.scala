@@ -29,9 +29,9 @@ abstract class Variant private[variant] (
 
   def standard = this == Standard
   def frisian = this == Frisian
-  // Reserved for F5/F7 (lidraughts_frisian): these become `this == Frisian8` etc. once the objects exist
-  def frisian8 = id == Variant.Reserved.Frisian8.id
+  def frisian8 = this == Frisian8
   def frisian12 = this == Frisian12
+  // Reserved for F7 (lidraughts_frisian): becomes `this == Maleys` once the object exists
   def maleys = id == Variant.Reserved.Maleys.id
   def frysk = this == Frysk
   def antidraughts = this == Antidraughts
@@ -389,7 +389,7 @@ object Variant {
 
   // lazy: the variant objects import Variant._ during their own init, so a strict
   // val here can deadlock class initialisation when two threads touch both first
-  lazy val all = List(Standard, Frisian, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition, Frisian12)
+  lazy val all = List(Standard, Frisian, Frisian8, Frisian12, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
   lazy val byId = all map { v => (v.id, v) } toMap
   lazy val byKey = all map { v => (v.key, v) } toMap
 
@@ -400,7 +400,7 @@ object Variant {
    * `all` still holds the legacy variants so the server code keeps compiling;
    * they are removed in F9. F5-F7 append Frisian8, Frisian12 and Maleys here.
    */
-  lazy val visible: List[Variant] = List(Frisian, Frisian12)
+  lazy val visible: List[Variant] = List(Frisian, Frisian8, Frisian12)
   def isVisible(v: Variant): Boolean = visible contains v
 
   lazy val default: Variant = Frisian
