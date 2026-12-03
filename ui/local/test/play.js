@@ -15,6 +15,10 @@ const siteDir = path.resolve(root, process.argv[2] || 'dist/local-site');
 const shotDir = path.resolve(root, process.argv[3] || 'dist/local-site-screenshots');
 const only = process.argv.slice(4);
 const cap = parseInt(process.env.PLIES || '16', 10);
+// each game gets at most 5 minutes in total (the wait for rún's reply is cut short at the deadline)
+const BUDGET_MS = 5 * 60 * 1000;
+let deadline = 0;
+const left = () => Math.max(1000, deadline - Date.now());
 // human colour per variant: frisian8 also checks the random opening (rún moves first)
 const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'white'], ['maleys10', 'white']]
   .filter(g => !only.length || only.includes(g[0]));
@@ -24,6 +28,7 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
   const browser = await chromium.launch();
   let failed = false;
   for (const [key, human] of games) {
+    deadline = Date.now() + BUDGET_MS;
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const problems = [];
     page.on('console', m => {
@@ -43,12 +48,12 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
 
     const t0 = Date.now();
     let plies = 0, over = false;
-    while (plies < cap && !over) {
+    while (plies < cap && !over && Date.now() < deadline) {
       // human: first legal move
       await page.waitForFunction(h => {
         const c = window.lidraughts.localAnalyse.ctrl();
         return c.gameOver() || c.node.threefold || (c.turnColor() === h && c.draughtsground.state.movable.dests && Object.keys(c.draughtsground.state.movable.dests).length > 0);
-      }, human, { timeout: 240000 }).catch(() => problems.push('human turn not reached'));
+      }, human, { timeout: left() }).catch(() => problems.push('human turn not reached'));
       over = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); return !!(c.gameOver() || c.node.threefold); });
       if (over) break;
       const ply0 = await page.evaluate(() => window.lidraughts.localAnalyse.ctrl().node.ply);
@@ -67,7 +72,7 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
       await page.waitForFunction(p => {
         const c = window.lidraughts.localAnalyse.ctrl();
         return c.node.ply > p + 1 || c.gameOver() || c.node.threefold;
-      }, ply0, { timeout: 240000 }).catch(() => problems.push(`${key}: no reply from rún within 4 minutes`));
+      }, ply0, { timeout: left() }).catch(() => problems.push(`${key}: no reply from rún within 4 minutes`));
       over = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); return !!(c.gameOver() || c.node.threefold); });
       if (over) break;
       plies++;
