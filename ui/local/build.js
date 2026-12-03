@@ -217,5 +217,7 @@ for (const page of pages) {
 
 // the homepage has no scripts of its own: a plain page with links to the other pages
 copy(path.join(__dirname, 'home.html'), path.join(outDir, 'home.html'));
+// the local server: start-server.sh / .bat run serve.js from the site folder (Node only, no build)
+for (const f of ['serve.js', 'start-server.sh', 'start-server.bat']) copy(path.join(__dirname, f), path.join(outDir, f));
 
 console.log(`local site (${cssMode} build, ${Object.keys(i18n).length} strings, ${pages.length + 1} pages) -> ${path.relative(root, outDir)}`);

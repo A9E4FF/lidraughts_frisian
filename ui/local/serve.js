@@ -16,7 +16,9 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '../..');
-let dir = path.join(root, 'dist/local-site');
+// next to home.html when this file is in a built site (the zip), else the build's dist/local-site
+const siteHere = require('fs').existsSync(path.join(__dirname, 'home.html'));
+let dir = siteHere ? __dirname : path.join(root, 'dist/local-site');
 let port = 8080;
 
 const args = process.argv.slice(2);
