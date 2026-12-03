@@ -169,8 +169,9 @@ object Board {
     val promotableYBlack = height
   }
   object BoardSize {
-    val all: List[BoardSize] = List(D100, D64)
-    val max = D100.pos
+    val all: List[BoardSize] = List(D100, D64, D144)
+    // the largest board: used to parse squares when the board size is unknown (Uci, Piotr, BSON)
+    val max = D144.pos
   }
 
   case object D100 extends BoardSize(
@@ -182,6 +183,11 @@ object Board {
     pos = Pos64,
     width = 8,
     height = 8
+  )
+  case object D144 extends BoardSize(
+    pos = Pos144,
+    width = 12,
+    height = 12
   )
 
   def san2alg(move: String, boardPos: BoardPos) = {

@@ -155,7 +155,8 @@ object Parser extends scalaz.syntax.ToTraverseOps {
 
   object MoveParser extends RegexParsers with Logging {
 
-    val fieldR = """50|[1-4][0-9]|0?[1-9]|[a-h][1-8]"""
+    // 1..72 (12x12 is the largest board); stdIfValid rejects squares the variant's board lacks
+    val fieldR = """7[0-2]|[1-6][0-9]|0?[1-9]|[a-h][1-8]"""
     val suffR = """[\?!□⨀]{0,2}"""
     private val SimpleMoveR = s"""^($fieldR)(-|x|:)($fieldR)($suffR)$$""".r
     private val RepeatCaptureR = s"""^($fieldR)[x:]((?:$fieldR)(?:[x:](?:$fieldR))+)($suffR)$$""".r

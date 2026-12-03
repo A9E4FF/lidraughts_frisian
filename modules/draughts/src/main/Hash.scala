@@ -44,8 +44,13 @@ object Hash {
   private def pieceIndex(piece: Piece) =
     roleIndex(piece.role) * 2 + piece.color.fold(1, 0)
 
-  private def actorIndex(actor: Actor) =
-    64 * pieceIndex(actor.piece) + actor.pos.hashCode
+  // Squares 1..64 keep the polyglot layout (64 masks per piece, indices 0..511).
+  // The 12x12 squares 65..72 use the spare masks 512..575, 8 per piece.
+  private def actorIndex(actor: Actor) = {
+    val sq = actor.pos.hashCode
+    if (sq < 64) 64 * pieceIndex(actor.piece) + sq
+    else 512 + 8 * pieceIndex(actor.piece) + (sq - 64)
+  }
 
   private def get(situation: Situation, table: ZobristConstants): Long = {
 

@@ -60,6 +60,21 @@ sealed case class Pos64 private (x: Int, y: Int) extends PosMotion(4 * (y - 1) +
   lazy val moveRight = movesHorizontal.get(fieldNumber).map(_(1)).filter(_ > 0) flatMap posAt
 }
 
+sealed case class Pos144 private (x: Int, y: Int) extends PosMotion(6 * (y - 1) + x) {
+
+  import Pos144.{ posAt, movesDown, movesUp, movesHorizontal }
+
+  lazy val moveDownLeft = movesDown.get(fieldNumber).map(_(0)).filter(_ > 0) flatMap posAt
+  lazy val moveDownRight = movesDown.get(fieldNumber).map(_(1)).filter(_ > 0) flatMap posAt
+  lazy val moveUpLeft = movesUp.get(fieldNumber).map(_(0)).filter(_ > 0) flatMap posAt
+  lazy val moveUpRight = movesUp.get(fieldNumber).map(_(1)).filter(_ > 0) flatMap posAt
+
+  lazy val moveDown = movesDown.get(fieldNumber).map(_(2)).filter(_ > 0) flatMap posAt
+  lazy val moveUp = movesUp.get(fieldNumber).map(_(2)).filter(_ > 0) flatMap posAt
+  lazy val moveLeft = movesHorizontal.get(fieldNumber).map(_(0)).filter(_ > 0) flatMap posAt
+  lazy val moveRight = movesHorizontal.get(fieldNumber).map(_(1)).filter(_ > 0) flatMap posAt
+}
+
 sealed trait BoardPos {
   val all: List[PosMotion]
   def posAt(x: Int, y: Int): Option[PosMotion]
@@ -479,6 +494,76 @@ object Pos64 extends BoardPos {
   val B8 = createPos(2, 8)
   val C8 = createPos(3, 8)
   val D8 = createPos(4, 8)
+
+  val all = posCache.toList.flatten
+
+  val allKeys: Map[String, PosMotion] = all.map { pos => pos.key -> pos }(breakOut)
+
+  val allPiotrs: Map[Char, PosMotion] = all.map { pos => pos.piotr -> pos }(breakOut)
+
+}
+
+
+/**
+ * 12x12 board: 72 dark squares numbered 1..72 row by row from the top, white at the bottom,
+ * like 10x10 (and the rún engine: square r * 6 + c / 2 + 1, dark when r + c is odd).
+ * The neighbour tables use the same layout as Pos100 but are computed instead of listed.
+ */
+object Pos144 extends BoardPos {
+
+  private val rows = 12
+  private val perRow = 6
+
+  // 0-based row and column of a field
+  private def rowCol(field: Int): (Int, Int) = {
+    val r = (field - 1) / perRow
+    (r, 2 * ((field - 1) % perRow) + (if (r % 2 == 0) 1 else 0))
+  }
+
+  // field at a 0-based row and column, -1 off the board or on a light square
+  private def fieldAt(r: Int, c: Int): Int =
+    if (r < 0 || r >= rows || c < 0 || c >= rows || (r + c) % 2 == 0) -1
+    else r * perRow + c / 2 + 1
+
+  private def table(f: (Int, Int) => Array[Int]): Map[Int, Array[Int]] =
+    (1 to rows * perRow).map { field =>
+      val (r, c) = rowCol(field)
+      field -> f(r, c)
+    }.filter(_._2.exists(_ > 0)).toMap
+
+  //Possible destinations: (left, right, straight)
+  val movesDown: Map[Int, Array[Int]] = table { (r, c) => Array(fieldAt(r + 1, c - 1), fieldAt(r + 1, c + 1), fieldAt(r + 2, c)) }
+
+  //Possible destinations: (left, right, straight)
+  val movesUp: Map[Int, Array[Int]] = table { (r, c) => Array(fieldAt(r - 1, c - 1), fieldAt(r - 1, c + 1), fieldAt(r - 2, c)) }
+
+  //Possible destinations: (straight-left, straight-right)
+  val movesHorizontal: Map[Int, Array[Int]] = table { (r, c) => Array(fieldAt(r, c - 2), fieldAt(r, c + 2)) }
+
+  val posCache = new Array[Some[PosMotion]](72)
+
+  def posAt(x: Int, y: Int): Option[PosMotion] =
+    if (x < 1 || x > 6 || y < 1 || y > 12) None
+    else posCache(x + 6 * y - 7)
+
+  def posAt(field: Int): Option[PosMotion] =
+    if (field < 1 || field > 72) None
+    else posCache(field - 1)
+
+  def posAt(field: String): Option[PosMotion] = parseIntOption(field) flatMap posAt
+
+  def piotr(c: Char): Option[PosMotion] = allPiotrs get c
+
+  val hasAlgebraic = false
+  def algebraic(field: Int) = posAt(field) map { _.toString }
+
+  private[this] def createPos(x: Int, y: Int): Pos144 = {
+    val pos = new Pos144(x, y)
+    posCache(pos.hashCode) = Some(pos)
+    pos
+  }
+
+  for (y <- 1 to rows; x <- 1 to perRow) createPos(x, y)
 
   val all = posCache.toList.flatten
 
