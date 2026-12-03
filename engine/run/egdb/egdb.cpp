@@ -62,6 +62,12 @@ void init(const std::string & variant) {
    G_Variant = variant;
 }
 
+// For hosts that have set up the engine themselves (the WebAssembly Hub build): no engine re-initialisation.
+void attach(const std::string & variant) {
+   binom_init();
+   G_Variant = variant;
+}
+
 std::string variant() { return G_Variant; }
 
 static int half () { return File_Size / 2; } // dark squares per row
