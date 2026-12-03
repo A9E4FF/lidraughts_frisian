@@ -11,7 +11,8 @@ class VariantRegistryTest extends DraughtsTest {
       Variant.orDefault("nope") must_== Frisian
     }
     "only offer the Frisian family" in {
-      Variant.visible must_== List(Frisian, Maleys)
+      Variant.visible.head must_== Frisian
+      Variant.visible forall (_.frisianVariant) must beTrue
       Variant.visible forall Variant.all.contains must beTrue
       Variant.isVisible(Standard) must beFalse
     }
@@ -38,6 +39,18 @@ class VariantRegistryTest extends DraughtsTest {
       Frisian.frisianVariant must beTrue
       Frisian.frisian8 must beFalse
       Standard.frisianVariant must beFalse
+    }
+    "offer Frisian 8x8 with its reserved slot" in {
+      Variant.isVisible(Frisian8) must beTrue
+      Variant("frisian8") must_== Some(Frisian8)
+      Variant(13) must_== Some(Frisian8)
+      Frisian8.gameType must_== Variant.Reserved.Frisian8.gameType
+      Frisian8.name must_== "Frisian 8x8"
+      Frisian8.boardSize must_== Board.D64
+      Frisian8.frisian8 must beTrue
+      Frisian8.frisianVariant must beTrue
+      Frisian8.pieces.size must_== 24
+      format.Forsyth.<<@(Frisian8, Frisian8.initialFen).map(_.board.pieces) must_== Some(Frisian8.pieces)
     }
   }
 }

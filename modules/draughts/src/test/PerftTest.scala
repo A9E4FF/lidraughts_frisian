@@ -18,7 +18,7 @@ import org.specs2.specification.core.Fragment
 class PerftTest extends DraughtsTest {
 
   /** Variant keys whose counts must match. */
-  val enabled: Set[String] = Set("frisian", "maleys")
+  val enabled: Set[String] = Set("frisian", "frisian8", "maleys")
 
   /** Site variant key -> (rún variant, start position node counts from depth 1). */
   val startCounts: List[(String, String, List[Long])] = List(
@@ -38,7 +38,12 @@ class PerftTest extends DraughtsTest {
     ("frisian", "B:W31,K32,33,36,39,40,41,43,44,45,46,48,49,50:B1,3,4,5,7,9,10,11,15,16,25,35", List(10L, 108L, 996L, 9259L, 78938L)),
     ("frisian", "W:W25,36:B3,4,7,9,10,11,12,K17,19,21,23", List(2L, 2L, 2L, 2L, 0L)),
     ("frisian", "W:WK23:B8,9,10,17,20,28,29,31,38,39,40", List(2L, 4L, 36L, 63L, 703L)),
-    ("frisian", "W:W50:B18,22,23,24,27,29,32,33,34,38,40,42,43,44,K49", List(6L, 12L, 20L, 67L, 410L))
+    ("frisian", "W:W50:B18,22,23,24,27,29,32,33,34,38,40,42,43,44,K49", List(6L, 12L, 20L, 67L, 410L)),
+    // Frisian 8x8 (F5): random playout positions with kings, counted with frisian_ref.py on N=8
+    ("frisian8", "B:W10,13,21,25,29,30,31:B1,2,5,6,8,12,K32", List(2L, 12L, 57L, 205L, 1118L)),
+    ("frisian8", "W:WK1,29:B4,7,8,10,12,K32", List(4L, 23L, 135L, 919L, 5133L)),
+    ("frisian8", "W:W21,25,29,32:B1,3,4,5,6,8,11,12,16,K19", List(4L, 51L, 200L, 1509L, 5854L)),
+    ("frisian8", "W:WK4,16,21,26,29,30,31:BK32", List(14L, 41L, 279L, 1327L, 8960L))
   )
 
   private def check(key: String, sit: => Option[Situation], depth: Int, expected: Long): org.specs2.execute.Result =

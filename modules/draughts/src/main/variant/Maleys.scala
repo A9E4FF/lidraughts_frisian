@@ -12,8 +12,8 @@ package variant
  *    may land on any empty square beyond;
  *  - kings also move along rows and columns;
  *  - a side that still has pieces but no legal move wins.
- * Everything else (majority capture by value, captured pieces stay until the sequence ends,
- * king-move limit, drawing rules) is Frisian.
+ * Everything else comes from `FrisianRules`: majority capture by value, captured pieces stay until
+ * the sequence ends, the king-move limit and the drawing rules.
  */
 case object Maleys extends Variant(
   id = Variant.Reserved.Maleys.id,
@@ -24,31 +24,21 @@ case object Maleys extends Variant(
   title = "Frisian rules, but pieces capture only across an empty square, kings also move straight, and a blocked side wins.",
   standardInitialPosition = true,
   boardSize = Board.D100
-) {
+) with FrisianRules {
 
   def pieces = Standard.pieces
   def initialFen = Standard.initialFen
   def startingPosition = Standard.startingPosition
 
-  def captureDirs = Frisian.captureDirs
-  def moveDirsColor = Frisian.moveDirsColor
   // kings move along rows and columns too
-  def moveDirsAll = Frisian.captureDirs
+  override def moveDirsAll = captureDirs
 
   override def manCaptureDistance = 2
   override def kingCaptureMinGap = 1
-
-  override def getCaptureValue(board: Board, taken: List[Pos]) = Frisian.getCaptureValue(board, taken)
-  override def getCaptureValue(board: Board, taken: Pos) = Frisian.getCaptureValue(board, taken)
-
-  override def validMoves(situation: Situation, finalSquare: Boolean = false): Map[Pos, List[Move]] = Frisian.validMoves(situation, finalSquare)
-  override def finalizeBoard(board: Board, uci: format.Uci.Move, captured: Option[List[Piece]], situationBefore: Situation, finalSquare: Boolean): Board = Frisian.finalizeBoard(board, uci, captured, situationBefore, finalSquare)
 
   // A blocked side (pieces left, no legal move) wins; a side without pieces loses.
   override def winner(situation: Situation): Option[Color] =
     if (situation.checkMate) Some(if (blocked(situation)) situation.color else !situation.color)
     else None
 
-  def maxDrawingMoves(board: Board): Option[Int] = Frisian.maxDrawingMoves(board)
-  def updatePositionHashes(board: Board, move: Move, hash: draughts.PositionHash): PositionHash = Frisian.updatePositionHashes(board, move, hash)
 }
