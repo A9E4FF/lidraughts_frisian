@@ -98,7 +98,7 @@ module.exports = function(cfg) {
   }.bind(this);
 
   this.isAlgebraic = function() {
-    return this.cfg.coordSystem === 1 && this.data.variant.board.key === '64';
+    return this.cfg.coordSystem === 1 && this.data.variant.board.key === '64' && this.data.variant.key !== 'frisian8';
   }.bind(this);
 
   this.coordSystem = function() {

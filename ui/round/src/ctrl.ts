@@ -222,7 +222,7 @@ export default class RoundController {
   };
 
   isAlgebraic = (d: RoundData): boolean => {
-    return d.pref.coordSystem === 1 && d.game.variant.board.key === '64';
+    return d.pref.coordSystem === 1 && d.game.variant.board.key === '64' && d.game.variant.key !== 'frisian8';
   };
   
   coordSystem = (): number => {
