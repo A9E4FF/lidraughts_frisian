@@ -61,7 +61,11 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
         const c = window.lidraughts.localAnalyse.ctrl(), d = c.draughtsground.state.movable.dests || {};
         const o = Object.keys(d)[0];
         if (o === undefined) return false; // no move for the human: the game has ended
-        if (c.node.destsUci && c.node.destsUci.length) c.playUci(c.node.destsUci[0]); // a capture: its full uci
+        // a capture: play the longest uci, a whole multi-capture (a shorter one leaves a ghost piece mid-capture)
+        if (c.node.destsUci && c.node.destsUci.length) {
+          const full = c.node.destsUci.reduce((a, b) => (b.length > a.length ? b : a));
+          c.playUci(full);
+        }
         else c.sendMove(o, d[o][0]);
         return true;
       });
