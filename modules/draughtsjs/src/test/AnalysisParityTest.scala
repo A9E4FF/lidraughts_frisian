@@ -9,6 +9,8 @@ import play.api.libs.json._
 
 import draughts.{ DraughtsGame, Situation }
 import draughts.format.Forsyth
+import draughts.opening.FrisianOpeningsData
+import draughts.Replay
 import draughts.variant.Variant
 import lidraughts.socket.{ AnaDests, AnaMove }
 
@@ -129,6 +131,24 @@ class AnalysisParityTest extends Specification {
     moveCase(Json.obj("variant" -> "frisian", "fen" -> Variant.orDefault("frisian").initialFen, "path" -> "", "orig" -> "20", "dest" -> "24"))
   )
 
+  private lazy val openingLineCases: List[Case] = FrisianOpeningsData.rows.toList.flatMap { case (_, _, moves, _) =>
+    val strs = moves.split(' ').toList
+    val before = Replay.boards(strs.init, None, draughts.variant.Frisian).toOption.get.last
+    val after = Replay.boards(strs, None, draughts.variant.Frisian).toOption.get.last
+    val fen = Forsyth.exportStandardPositionTurn(before, strs.init.size)
+    val sit = DraughtsGame(Some(draughts.variant.Frisian), Some(fen)).situation
+    sit.validMovesFinal.values.flatten.toList
+      .filter(m => Forsyth.exportBoard(m.after) == Forsyth.exportBoard(after))
+      .take(1)
+      .flatMap { m =>
+        val base = Json.obj("variant" -> "frisian", "fen" -> fen, "path" -> "")
+        List(
+          moveCase(base ++ Json.obj("orig" -> m.orig.key, "dest" -> m.dest.key, "uci" -> m.toUci.uci, "fullCapture" -> true)),
+          moveCase(base ++ Json.obj("orig" -> m.orig.key, "dest" -> m.capture.flatMap(_.lastOption).getOrElse(m.dest).key))
+        )
+      }
+  }
+
   lazy val cases: List[Case] = {
     val fixed = fixedPositions.flatMap {
       case (v, fen) =>
@@ -142,7 +162,8 @@ class AnalysisParityTest extends Specification {
         }
         destsCase(base) :: destsCase(base + ("fullCapture" -> JsBoolean(true))) :: destsCase(base + ("puzzle" -> JsBoolean(true))) :: moveCases
     }
-    fixed ++ illegal ++
+    // C1: the last move of every listed Frisian opening, from the position before it: the answer must carry the name
+    fixed ++ openingLineCases ++ illegal ++
       randomGames(draughts.variant.Frisian, games = 12, plies = 80, seed = 1) ++
       randomGames(draughts.variant.Standard, games = 3, plies = 60, seed = 2) ++
       randomGames(draughts.variant.Russian, games = 3, plies = 60, seed = 3) ++
@@ -168,6 +189,13 @@ class AnalysisParityTest extends Specification {
         println(s"DIFF ${c.kind} ${c.req}\n server ${c.server}\n local  ${c.local}")
       }
       diffs.size must_== 0
+    }
+
+    "name the listed Frisian openings in the answers" in {
+      val missing = FrisianOpeningsData.rows.toList.filterNot { case (_, name, _, _) =>
+        cases.exists(c => c.server.toString.contains(s""""name":"$name""""))
+      }
+      missing.isEmpty must beTrue
     }
 
     "write the cases for the Scala.js comparison" in {

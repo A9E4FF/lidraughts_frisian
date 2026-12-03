@@ -59,7 +59,7 @@ case class AnaDests(
       }).take(100)
 
   lazy val opening = Variant.openingSensibleVariants(variant) ?? {
-    FullOpeningDB findByFen fen.value
+    FullOpeningDB.findByFen(variant, fen.value)
   }
 
   def json = Json.obj(

@@ -1,0 +1,13 @@
+# Frisian draughts (10x10) opening names. Source of truth for FrisianOpeningsData.scala:
+# after editing run `python3 tools/gen_frisian_openings.py` (CI fails if the two differ).
+#
+# Columns, tab separated: code, name, moves, source
+#   moves  = the line from the start position in PDN notation with field numbers, white first
+#            ("31-26 20-25 ..."); the opening is the position after the last move listed.
+#            Transpositions are found by position, so any move order that reaches it matches.
+#   source = where the name and the moves come from (required for every row).
+# Lines starting with # and empty lines are ignored.
+G1	De lange hoek opening	31-26 20-25 37-31 14-20 32-27 17x37 41x32 16-21	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 1
+G2	De Bildtse opening	31-26 20-25 37-31 14-20 32-27 17x37 41x32 19-24 34x14 10x19	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 2
+G3	De rún opening	31-26 20-25 37-31 14-20 32-27 17x37 41x32 11-17 47-41	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 3
+G4	De Tolsma opening I	31-26 20-25 37-31 14-20 32-27 17x37 41x32 12-17	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 4
