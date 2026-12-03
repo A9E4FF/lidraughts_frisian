@@ -285,4 +285,61 @@ bool net_load(Net & net, const std::string & file_name, std::string & error) {
    return ok;
 }
 
+float mob_value (const Mobility & m, int own, int opp) {
+   int a = std::min(std::max(own, 0), Mob_Cap - 1);
+   int b = std::min(std::max(opp, 0), Mob_Cap - 1);
+   return m.table[a][b];
+}
+
+static const char Magic_Mob[8] = {'F', 'N', 'E', 'T', '0', '0', '1', '1'};
+
+bool net_save_mob(const Net & net, const Mobility & mob, const std::string & file_name) {
+
+   std::FILE * f = std::fopen(file_name.c_str(), "wb");
+   if (f == nullptr) return false;
+
+   int32_t dims[5] = {H, Windows, Configs, Mat_Size, Mob_Cap};
+   bool ok = std::fwrite(Magic_Mob, 1, 8, f) == 8
+          && std::fwrite(dims, sizeof(int32_t), 5, f) == 5
+          && std::fwrite(&net, sizeof(Net), 1, f) == 1
+          && std::fwrite(&mob, sizeof(Mobility), 1, f) == 1;
+
+   return std::fclose(f) == 0 && ok;
+}
+
+bool net_load_mob(Net & net, Mobility & mob, const std::string & file_name, std::string & error) {
+
+   std::FILE * f = std::fopen(file_name.c_str(), "rb");
+   if (f == nullptr) { error = "unable to open \"" + file_name + "\""; return false; }
+
+   char magic[8];
+   bool ok = std::fread(magic, 1, 8, f) == 8;
+
+   if (ok && std::memcmp(magic, Magic_Mob, 8) == 0) {
+
+      int32_t dims[5];
+      ok = std::fread(dims, sizeof(int32_t), 5, f) == 5
+        && dims[0] == H && dims[1] == Windows && dims[2] == Configs && dims[3] == Mat_Size && dims[4] == Mob_Cap
+        && std::fread(&net, sizeof(Net), 1, f) == 1
+        && std::fread(&mob, sizeof(Mobility), 1, f) == 1;
+
+   } else if (ok && std::memcmp(magic, Magic, 8) == 0) {
+
+      int32_t dims[4];
+      ok = std::fread(dims, sizeof(int32_t), 4, f) == 4
+        && dims[0] == H && dims[1] == Windows && dims[2] == Configs && dims[3] == Mat_Size
+        && std::fread(&net, sizeof(Net), 1, f) == 1;
+      std::memset(&mob, 0, sizeof(Mobility));
+
+   } else {
+      std::fclose(f);
+      error = "\"" + file_name + "\" is not an evaluation file";
+      return false;
+   }
+
+   std::fclose(f);
+   if (!ok) error = "\"" + file_name + "\" has a different network size or is truncated";
+   return ok;
+}
+
 } // namespace nn10

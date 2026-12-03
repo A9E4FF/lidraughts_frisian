@@ -16,7 +16,7 @@ object TreeBuilder {
           ply = init.turns,
           fen = fen,
           captureLength = init.situation.allMovesCaptureLength.some,
-          opening = FullOpeningDB findByFen fen
+          opening = FullOpeningDB.findByFen(game.variant, fen)
         )
         def makeBranch(index: Int, g: draughts.DraughtsGame, m: Uci.WithSan) = {
           val fen = Forsyth >> g
@@ -26,7 +26,7 @@ object TreeBuilder {
             move = m,
             fen = fen,
             captureLength = if (g.situation.ghosts > 0) g.situation.captureLengthFrom(m.uci.origDest._2) else g.situation.allMovesCaptureLength.some,
-            opening = FullOpeningDB findByFen fen
+            opening = FullOpeningDB.findByFen(game.variant, fen)
           )
         }
         games.zipWithIndex.reverse match {

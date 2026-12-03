@@ -22,6 +22,7 @@
 #include "pos.hpp"
 #include "score.hpp"
 #include "search.hpp"
+#include "blockade.hpp"
 #include "sort.hpp"
 #include "thread.hpp"
 #include "tt.hpp"
@@ -319,6 +320,23 @@ void search(Search_Output & so, const Node & node, const Search_Input & si) {
 
       so.new_best_move(mv, sc);
       return;
+   }
+
+   // Maleys: a forced win by self-blockade or by capturing all opposing pieces, proved by the proof-number
+   // search of blockade.cpp.  The alpha-beta search below does not see such long forced lines.
+   if (var::Variant == var::Maleys && si.move && !si.ponder) {
+
+      const Pos & p = node;
+
+      if (bit::count(p.all()) <= blockade::Root_Pieces) {
+
+         blockade::Result r = blockade::find_win(node, blockade::Root_Plies, blockade::Root_Nodes);
+
+         if (r.found) {
+            so.new_best_move(r.move, score::win(Ply_Root));
+            return;
+         }
+      }
    }
 
    if (var::Book && si.book) {
@@ -1038,7 +1056,7 @@ Score Search_Local::search(const Node & node, Score alpha, Score beta, Depth dep
 
    pv.clear();
 
-   if (node.is_draw(2)) return leaf(Score(0), ply);
+   if (node.is_draw(2) || node.is_king_draw()) return leaf(Score(0), ply);
 
    if (depth <= 0) return qs(node, alpha, beta, Depth(0), ply, pv);
 
@@ -1323,15 +1341,20 @@ Score Search_Local::qs(const Node & node, Score alpha, Score beta, Depth depth, 
 
    if (list.size() == 0) { // quiet position
 
+      // no legal move at all: the side to move loses, or in Maleys wins while it has pieces (search() does
+      // the same at its own nodes; a leaf reached through qs() must not be evaluated as material)
+      if (pos::is_end(node)) return end_score(node, ply);
+
       // bitbases
 
       if (bb::pos_is_search(node, m_sg->bb_size())) {
          return leaf(bb_probe(node, ply), ply);
       }
 
-      // threat position?
+      // threat position?  Not in Maleys: there the opponent often has a capture, the one-ply search of a
+      // threat recurses through quiet moves without a limit, and the tree grows until Ply_Max (see README)
 
-      if (depth == 0 && pos::is_threat(node)) {
+      if (depth == 0 && var::Variant != var::Maleys && pos::is_threat(node)) {
          return search(node, alpha, beta, Depth(1), ply + Ply(1), false, move::None, pv); // one-ply search
       }
 

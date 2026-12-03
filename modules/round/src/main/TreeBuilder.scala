@@ -54,7 +54,7 @@ object TreeBuilder {
       case (init, games, error) =>
         error foreach logDraughtsError(id)
         val openingOf: OpeningOf =
-          if (withFlags.opening && Variant.openingSensibleVariants(variant)) FullOpeningDB.findByFen
+          if (withFlags.opening && Variant.openingSensibleVariants(variant)) FullOpeningDB.findByFen(variant, _)
           else _ => None
         val fen = Forsyth >> init
         val infos: Vector[Info] = analysis.??(_.infos.toVector)

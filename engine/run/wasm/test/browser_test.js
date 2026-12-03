@@ -14,9 +14,8 @@ const RUN = path.resolve(__dirname, '../..');
 const OUT = path.resolve(process.argv[2] || path.join(RUN, '../../public/vendor/run'));
 const DEPTH = parseInt(process.argv[3] || '8', 10);
 const VARIANTS = ['frisian8', 'frisian10', 'frisian12', 'maleys10'];
-// rún's Maleys search is very slow from the start position (depth 7: 57 M nodes, about 95 s natively), so it is
-// compared at a lower depth
-const depthOf = v => (v === 'maleys10' ? Math.min(DEPTH, 4) : DEPTH);
+// Maleys searches the same depths as the other variants (depth 8 from the start: a few thousand nodes)
+const depthOf = () => DEPTH;
 const SETUP = ['set-param name=tt-size value=20']; // same table size on both sides, so the searches are identical
 
 // what both engines must agree on: the "done" line and the last full-depth "info" line without time and speed
@@ -116,10 +115,9 @@ function stopTest() {
     if (!ok) { console.log(`      native: ${nat.done}\n              ${nat.info}`); fail = 1; }
     const data = requested.filter(f => f.startsWith('run-data-'));
     console.log(`                           data scripts loaded so far: ${data.join(', ') || 'none'}`);
-    // each variant downloads exactly its own data: frisian8 its 8 x 8 network, maleys10 nothing
-    const want = { frisian8: ['run-data-eval_frisian8.js'], maleys10: [] }[v];
+    // each variant downloads exactly its own data: frisian8 its 8 x 8 network, maleys10 its network with the mobility table
+    const want = { frisian8: ['run-data-eval_frisian8.js'], maleys10: ['run-data-eval_maleys10.js'] }[v];
     if (want && JSON.stringify(fresh) !== JSON.stringify(want)) { console.log(`FAIL  ${v} loaded ${fresh}`); fail = 1; }
-    if (v === 'maleys10' && fresh.length) { console.log('FAIL  maleys10 must not load data'); fail = 1; }
   }
 
   const book = await page.evaluate(() => bookTest());

@@ -80,7 +80,7 @@ object Analysis {
         sit.validMovesFinal.values.toList.flatMap(_.map { m =>
           (m.toUci.uci, Forsyth.exportBoard(m.after))
         }).take(100)
-    val opening = Variant.openingSensibleVariants(variant) ?? { FullOpeningDB findByFen fen }
+    val opening = Variant.openingSensibleVariants(variant) ?? { FullOpeningDB.findByFen(variant, fen) }
 
     obj("dests" -> dests, "path" -> path)
       .add("opening", opening map openingJson)
@@ -128,7 +128,7 @@ object Analysis {
           (m.toUci.uci, Forsyth.exportBoard(m.after))
         }).take(100)
       }
-      val opening = (game.turns <= 30 && Variant.openingSensibleVariants(variant)) ?? { FullOpeningDB findByFen fen }
+      val opening = (game.turns <= 30 && Variant.openingSensibleVariants(variant)) ?? { FullOpeningDB.findByFen(variant, fen) }
       val drops = if (movable) game.situation.drops else Some(Nil)
       val captureLength = movable ?? captLen
 

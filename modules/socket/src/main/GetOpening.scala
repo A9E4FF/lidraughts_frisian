@@ -14,7 +14,7 @@ object GetOpening {
     fen <- d str "fen"
     path <- d str "path"
     opening <- Variant.openingSensibleVariants(variant) ?? {
-      FullOpeningDB findByFen fen
+      FullOpeningDB.findByFen(variant, fen)
     }
   } yield Json.obj(
     "path" -> path,
