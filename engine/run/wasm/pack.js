@@ -10,7 +10,7 @@ const crypto = require('crypto');
 
 const [workerFile, dataDir, loaderFile, outDir, egdbDir] = process.argv.slice(2);
 
-const variantFiles = { frisian8: [], frisian10: ['eval_frisian10.net'], frisian12: ['eval_frisian12.net'], maleys10: [] };
+const variantFiles = { frisian8: ['eval_frisian8.net'], frisian10: ['eval_frisian10.net'], frisian12: ['eval_frisian12.net'], maleys10: [] };
 const bookFiles = { frisian10: ['book_frisian10'] };
 
 const dataScripts = {};
