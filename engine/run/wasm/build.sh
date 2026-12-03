@@ -4,6 +4,7 @@
 # Output (all plain scripts, loadable from file:// with <script> tags):
 #   public/vendor/run/run-engine.js           loader (window.RunEngine) + the engine worker (wasm inlined, all 4 variants)
 #   public/vendor/run/run-data-<name>.js      data files, loaded by run-engine.js only for the variant that needs them
+#                                             (run-data-egdb_frisian8.js: the 8x8 endgame databases, loaded by the first probe)
 # See engine/run/wasm/README.md.
 set -e
 WASM=$(cd "$(dirname "$0")" && pwd)
@@ -20,10 +21,15 @@ SRCS="bb_stub bit book common dxp eval nnet10 nnet12 fen game gen gen_malays has
 CXXFLAGS="-std=c++14 -fno-rtti -O3 -DNDEBUG -fwasm-exceptions -I$RUN/src"
 OBJS=""
 for s in $SRCS; do
-  em++ $CXXFLAGS -c "$RUN/src/$s.cpp" -o "$BUILD/$s.o"
+  case $s in main) DEF=-DRUN_EGDB ;; *) DEF= ;; esac   # main.cpp: the "probe" command (patch 6)
+  em++ $CXXFLAGS $DEF -c "$RUN/src/$s.cpp" -o "$BUILD/$s.o"
   OBJS="$OBJS $BUILD/$s.o"
 done
 em++ $CXXFLAGS -c "$WASM/input_wasm.cpp" -o "$BUILD/input_wasm.o"
+# endgame database probe (Frisian 8x8): the database library of engine/run/egdb and the Hub command that uses it
+em++ $CXXFLAGS -I"$RUN/egdb" -c "$RUN/egdb/egdb.cpp" -o "$BUILD/egdb.o"
+em++ $CXXFLAGS -I"$RUN/egdb" -c "$WASM/probe_wasm.cpp" -o "$BUILD/probe_wasm.o"
+OBJS="$OBJS $BUILD/egdb.o $BUILD/probe_wasm.o"
 
 em++ -O3 -fwasm-exceptions $OBJS "$BUILD/input_wasm.o" -o "$BUILD/run-worker.js" \
   -sENVIRONMENT=worker -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=65536 \
@@ -31,5 +37,8 @@ em++ -O3 -fwasm-exceptions $OBJS "$BUILD/input_wasm.o" -o "$BUILD/run-worker.js"
   -sEXPORTED_FUNCTIONS=_main,_scan_command -sEXPORTED_RUNTIME_METHODS=ccall,FS -sFORCE_FILESYSTEM=1 \
   -sEXIT_RUNTIME=0 $EMFLAGS --pre-js "$WASM/pre.js" --embed-file "$WASM/scan.ini@scan.ini"
 
-node "$WASM/pack.js" "$BUILD/run-worker.js" "$RUN/data" "$WASM/loader.js" "$OUT"
+# the endgame databases (engine/run/egdb/build.sh 4 or `egdb gen frisian8 4 DIR`, DIR/frisian8/*.egdb) go into run-data-egdb_frisian8.js
+EGDB=${EGDB:-$RUN/egdb/data}
+[ -d "$EGDB/frisian8" ] || { echo "no endgame databases in $EGDB/frisian8: sh engine/run/egdb/build.sh 4 (or set EGDB)"; exit 1; }
+node "$WASM/pack.js" "$BUILD/run-worker.js" "$RUN/data" "$WASM/loader.js" "$OUT" "$EGDB"
 ls -l "$OUT"

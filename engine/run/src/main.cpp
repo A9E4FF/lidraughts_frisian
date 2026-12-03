@@ -33,6 +33,10 @@
 #include "util.hpp"
 #include "var.hpp"
 
+#ifdef RUN_EGDB // lidraughts_frisian: endgame database probe of the WebAssembly build (wasm/probe_wasm.cpp)
+void egdb_probe_command(hub::Scanner & scan);
+#endif
+
 // types
 
 class Terminal {
@@ -329,6 +333,12 @@ static void hub_loop() {
          }
 
          si.init(); // reset level
+
+#ifdef RUN_EGDB
+      } else if (command == "probe") { // lidraughts_frisian, patch 6: probe fen=... [white-king=SQ:N] [black-king=SQ:N]
+
+         egdb_probe_command(scan);
+#endif
 
       } else if (command == "quit") {
 

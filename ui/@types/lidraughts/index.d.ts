@@ -143,6 +143,8 @@ interface RunEngineLoader {
   siteVariants: { [siteKey: string]: string | undefined };
   createWorker(): Worker;
   preload?(variant: string, book?: boolean): void;
+  // endgame databases (Frisian 8x8): the value of a FEN for the side to move
+  probe?(variant: string, fen: string): Promise<{ result: 'win' | 'loss' | 'draw' | 'none'; dist?: number }>;
 }
 
 interface Window {
