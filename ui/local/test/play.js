@@ -52,12 +52,16 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
       over = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); return !!(c.gameOver() || c.node.threefold); });
       if (over) break;
       const ply0 = await page.evaluate(() => window.lidraughts.localAnalyse.ctrl().node.ply);
-      await page.evaluate(() => {
-        const c = window.lidraughts.localAnalyse.ctrl(), d = c.draughtsground.state.movable.dests;
+      const moved = await page.evaluate(() => {
+        const c = window.lidraughts.localAnalyse.ctrl(), d = c.draughtsground.state.movable.dests || {};
         const o = Object.keys(d)[0];
+        if (o === undefined) return false; // no move for the human: the game has ended
         if (c.node.destsUci && c.node.destsUci.length) c.playUci(c.node.destsUci[0]); // a capture: its full uci
         else c.sendMove(o, d[o][0]);
+        return true;
       });
+      if (!moved) { over = true; break; }
+      console.log(`${key}: human move ${plies + 1}, ply ${ply0} -> ${ply0 + 1}`);
       plies++;
       // rún: its reply (or the end of the game)
       await page.waitForFunction(p => {
