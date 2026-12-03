@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Local board editor, assembled by ui/local/build.js. Open this file from disk. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dbd7d1">
+<title>Board editor</title>
+<link href="assets/css/site.{{theme}}.{{cssMode}}.css" type="text/css" rel="stylesheet">
+<link href="assets/css/editor.{{theme}}.{{cssMode}}.css" type="text/css" rel="stylesheet">
+<link id="piece-sprite" href="assets/piece-css/wide_crown.css" type="text/css" rel="stylesheet">
+<meta name="google" content="notranslate">
+<link rel="icon" type="image/png" href="assets/favicon.64.png" sizes="64x64">
+</head>
+<body class="{{theme}} maple coords-out" {{devAttr}}data-sound-set="standard" data-asset-url="" data-asset-version="local" data-theme="{{theme}}" style="--zoom:100">
+<header id="top">
+  <div class="site-title-nav">
+    <h1 class="site-title"><a href="index.html">lidraughts<span>.local</span></a></h1>
+  </div>
+  <div class="site-buttons"></div>
+</header>
+<div id="main-wrap" class="is2d">
+  <main id="board-editor"></main>
+</div>
+{{scripts}}
+</body>
+</html>
