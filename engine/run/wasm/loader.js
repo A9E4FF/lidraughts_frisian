@@ -15,7 +15,7 @@
  * `new Worker(fileUrl)` and `fetch` on pages opened from disk.  The data a variant needs (networks, opening book)
  * is in separate run-data-*.js scripts next to this one; they are loaded with <script> tags only when a
  * "set-param name=variant" or "set-param name=book value=true" line needs them, and handed to the worker before
- * that line, so Frisian 8x8 and Maleys download nothing more.  RunEngine.preload(variant) starts that early.
+ * that line, so Maleys downloads nothing more.  RunEngine.preload(variant) starts that early.
  */
 (function () {
   'use strict';
@@ -36,6 +36,8 @@
   // rún variant -> data files it needs (data/<name> in the engine's file system)
   R.variantFiles = /*VARIANT_FILES*/{};
   R.bookFiles = /*BOOK_FILES*/{};
+  // rún variant -> data for the "probe" command (endgame databases), loaded before the first probe
+  R.probeFiles = /*PROBE_FILES*/{};
   // data file -> script that defines it, and its size in bytes
   R.dataScripts = /*DATA_SCRIPTS*/{};
 
@@ -87,7 +89,8 @@
     return decoded[file];
   }
 
-  function filesFor(line) {
+  function filesFor(line, variant) {
+    if (/^\s*probe\b/.test(line)) return R.probeFiles[variant] || [];
     var m = /^\s*set-param\s+name=(\S+)\s+value=(\S+)/.exec(line);
     if (!m) return [];
     if (m[1] === 'variant') return R.variantFiles[m[2]] || [];
@@ -102,11 +105,61 @@
     return Promise.all(files.map(dataFile)).then(function () {});
   };
 
-  // bytes of data a variant needs (0 for frisian8 and maleys10)
+  // bytes of data a variant needs (0 for maleys10)
   R.dataSize = function (variant, book) {
     var v = R.siteVariants[variant] || variant;
     var files = (R.variantFiles[v] || []).concat(book ? (R.bookFiles[v] || []) : []);
     return files.reduce(function (n, f) { return n + R.dataScripts[f].size; }, 0);
+  };
+
+  // ---- endgame databases (Frisian 8x8, 2-4 pieces; engine/run/egdb) -------------------------------------------
+  // R.probe(variant, fen) -> Promise<{result: 'win'|'loss'|'draw'|'none', dist}> for the side to move in the FEN.
+  // Runs in a worker of its own, so a search of the analysis worker is never interrupted; the requests are queued.
+  // `variant` is a site key (only 'frisian8' has databases; the others resolve to 'none').
+  var probeWorker = null, probeChain = Promise.resolve();
+
+  // lidraughts FEN "W:W..:B..:+<black count><square>+<white count><square>" -> "<square>:<count>" per side
+  function kingCounters(fen) {
+    var parts = fen.split(':'), last = parts[parts.length - 1], out = {};
+    if (parts.length < 4 || last.indexOf('+') !== 0) return out;
+    var pm = last.split('+').filter(function (e) { return e.length !== 0; });
+    if (pm.length !== 2) return out;
+    var wc = parseInt(pm[1].slice(0, 1), 10), bc = parseInt(pm[0].slice(0, 1), 10);
+    if (wc > 0) out.white = pm[1].slice(1) + ':' + wc;
+    if (bc > 0) out.black = pm[0].slice(1) + ':' + bc;
+    return out;
+  }
+
+  function probeOne(fen) {
+    if (!probeWorker) {
+      probeWorker = new EngineWorker();
+      probeWorker.postMessage('set-param name=variant value=frisian8');
+    }
+    var w = probeWorker;
+    return new Promise(function (resolve) {
+      var kc = kingCounters(fen);
+      var clean = fen.split(':').slice(0, 3).join(':');
+      var line = 'probe fen=' + clean + (kc.white ? ' white-king=' + kc.white : '') + (kc.black ? ' black-king=' + kc.black : '');
+      var timer = setTimeout(function () { w.removeEventListener('message', onMsg); resolve({ result: 'none' }); }, 20000);
+      function onMsg(e) {
+        var m = /^probe result=(\w+)(?: dist=(\d+))?/.exec(e.data);
+        if (typeof e.data !== 'string' || !(m || /^error/.test(e.data))) return;
+        clearTimeout(timer);
+        w.removeEventListener('message', onMsg);
+        resolve(m ? { result: m[1], dist: m[2] ? parseInt(m[2], 10) : 0 } : { result: 'none' });
+      }
+      w.addEventListener('message', onMsg);
+      w.postMessage(line);
+    });
+  }
+
+  R.probe = function (variant, fen) {
+    if ((R.siteVariants[variant] || variant) !== 'frisian8' || !R.probeFiles.frisian8) {
+      return Promise.resolve({ result: 'none' });
+    }
+    var job = probeChain.then(function () { return probeOne(fen); });
+    probeChain = job.catch(function () {});
+    return job;
   };
 
   function EngineWorker() {
@@ -118,6 +171,7 @@
     this.sent = {};             // data files already in this worker
     this.chain = null;          // pending data loads; later lines wait for them, in order
     this.listeners = [];
+    this.variant = null;        // rún variant set by the last "set-param name=variant" line
     this.worker.onmessage = function (e) {
       if (self.onmessage) self.onmessage(e);
       for (var i = 0; i < self.listeners.length; i++) self.listeners[i](e);
@@ -132,7 +186,9 @@
 
   EngineWorker.prototype.post = function (line) {
     var self = this;
-    var files = filesFor(line).filter(function (f) { return !self.sent[f]; });
+    var m = /^\s*set-param\s+name=variant\s+value=(\S+)/.exec(line);
+    if (m) this.variant = m[1];
+    var files = filesFor(line, this.variant).filter(function (f) { return !self.sent[f]; });
     if (!files.length && !this.chain) return this.worker.postMessage(line);
     files.forEach(function (f) { self.sent[f] = true; });
     var loads = Promise.all(files.map(dataFile));

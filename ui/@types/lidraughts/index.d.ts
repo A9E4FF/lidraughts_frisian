@@ -138,7 +138,17 @@ interface LidraughtsBooleanStorage {
   toggle(): void;
 }
 
+// rún engine loader of the local site (public/vendor/run/run-engine.js, see engine/run/wasm/README.md)
+interface RunEngineLoader {
+  siteVariants: { [siteKey: string]: string | undefined };
+  createWorker(): Worker;
+  preload?(variant: string, book?: boolean): void;
+  // endgame databases (Frisian 8x8): the value of a FEN for the side to move
+  probe?(variant: string, fen: string): Promise<{ result: 'win' | 'loss' | 'draw' | 'none'; dist?: number }>;
+}
+
 interface Window {
+  RunEngine?: RunEngineLoader;
   lidraughts: Lidraughts
 
   moment: any

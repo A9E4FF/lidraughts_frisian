@@ -14,9 +14,31 @@ and CSS unchanged; `src/local.js` is the only new code:
 - points asset URLs at `assets/`, drops server XHRs, and plays sounds with HTML5 audio.
 
 The English strings are generated from `translation/source/*.xml` for the keys listed in
-`app/views/board/userAnalysisI18n.scala`.
+`app/views/board/userAnalysisI18n.scala` and `app/views/board/bits.scala`; the local pages' own
+English text is `LOCAL_TEXT` in `build.js` (the build fails when a `t('key')` has no entry).
 
-Local engine analysis is not wired yet (the ceval toggle still points at Scan).
+Pages (both are assembled by `build.js`):
+
+- `index.html`, the analysis board: `?variant=<key>` picks the variant (else the one used last
+  time), `?fen=<fen>` opens a position (checked with `normalizeFen`), `#pdn=<encoded PDN>` opens a
+  game at its last move (the variant comes from the GameType tag; `40,W,8,8,N2,0` is 8x8 and
+  `40,W,12,12,N2,0` is 12x12, Maleys uses the internal number 93). `start.js` reads these.
+  The side panel has "Open PDN file" and "Download PDN"; the PDN box and the FEN box import
+  what they are given. Study, continue-from-here, play-against-the-machine and puzzle links are
+  hidden. Links to the board editor open `editor.html`.
+- `editor.html`, the board editor: lidraughts' own `lidraughts.editor.js`, with the variants of
+  `DraughtsRules.variants()`. Its "Analysis" link opens `index.html` with the position.
+
+`src/common.js` (the no-server shims), `src/start.js` (the start state), `src/links.js` (link and
+form adapters) are shared; `src/local.js` and `src/editor.js` are the page scripts.
+
+Not stored: saved games and the board theme. Only the last variant is remembered, in
+`localStorage` (ignored when the browser refuses it).
+
+Engine analysis: `public/vendor/run` (rún as WebAssembly, `engine/run/wasm`) is copied to `engine/` and
+`engine/run-engine.js` is loaded with a `<script>` tag. `ui/ceval` then starts its workers through
+`window.RunEngine.createWorker()` instead of Scan's `vendor/scan/*.wasm.js` (all four variants; `engine/` is
+only loaded for the variant in use: 8x8 about 10 MB, 10x10 about 11 MB, 12x12 about 10 MB; Maleys needs no data).
 
 ## Build and test
 
@@ -25,8 +47,15 @@ Local engine analysis is not wired yet (the ceval toggle still points at Scan).
 (cd core && sbt draughtsJS/rulesJs)     # JDK 8 + sbt
 ui/local/build.sh                       # -> dist/local-site/
 node ui/local/test/smoke.js             # needs the playwright package and Chromium
+node ui/local/test/editor-pdn.js        # editor, PDN and FEN import/export, all four variants
 ```
 
 The smoke test opens the page via `file://`, plays 32-28 19-23 28x19 by clicking the board,
 checks the move list, the FEN and that the console stayed clean, and writes screenshots to
 `dist/local-site-screenshots/`.
+
+The editor and PDN test generates a game per variant (seeded, with a capture and a promotion),
+places a position in the editor, opens it in the analysis board, plays a move, downloads the
+PDN, opens it from the file picker, imports the whole game, exports it and imports the file
+again, comparing the FENs. Screenshots go to `dist/local-site-screenshots/`.
+

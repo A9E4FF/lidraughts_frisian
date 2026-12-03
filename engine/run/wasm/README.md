@@ -9,11 +9,12 @@ in `public/vendor/scan/`, so `ui/ceval` only needs a different way to create the
 | File in `public/vendor/run/` | Size | What |
 |---|---|---|
 | `run-engine.js` | 0.77 MB | loader (`window.RunEngine`) with the engine worker inside (wasm inlined as base64, all four variants) |
+| `run-data-eval_frisian8.js` | 10.15 MB | 8x8 network `eval_frisian8.net` (7.6 MB, base64) |
 | `run-data-eval_frisian10.js` | 10.25 MB | 10x10 network `eval_frisian10.net` (7.7 MB, base64) |
 | `run-data-eval_frisian12.js` | 9.44 MB | 12x12 network `eval_frisian12.net` (11.2 MB, gzip + base64) |
 | `run-data-book_frisian10.js` | 1.94 MB | 10x10 opening book (5.2 MB, gzip + base64); only for `go think`, not for analysis |
 
-What a variant downloads: `frisian8` and `maleys10` only `run-engine.js` (0.77 MB); `frisian10` 11 MB;
+What a variant downloads: `maleys10` only `run-engine.js` (0.77 MB); `frisian8` 10.9 MB; `frisian10` 11 MB;
 `frisian12` 10.2 MB.
 
 **One engine, data per variant.** The engine code is the same for all variants and small; what differs is data.
@@ -76,7 +77,8 @@ exceptions (`-fwasm-exceptions`, rún's search aborts with an exception); 8 MB s
 Opens a page from `file://` in headless Chromium (Playwright) and, for each variant, sends `hub`,
 `set-param name=variant`, `init`, `pos start`, `level depth=8`, `go analyze`. Passes when the `done` line and the
 whole depth-8 `info` line (score, nodes, PV) equal the native engine's, with no console errors or failed loads.
-Also checks that Frisian 8x8 loads no data, that the 10x10 book answers `go think`, and that `stop` ends an
+Also checks that each variant loads exactly its own data (8x8 its network, Maleys none), that the 10x10 book answers
+`go think`, and that `stop` ends an
 unlimited search. Maleys is compared at depth 4: rún's own Maleys search explodes from the start position
 (depth 7 takes 57 M nodes, ~95 s natively), an engine matter outside this build.
 

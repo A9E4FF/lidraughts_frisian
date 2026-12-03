@@ -105,7 +105,9 @@ function stopTest() {
   let fail = 0;
   for (const v of VARIANTS) {
     const depth = depthOf(v);
+    const before = requested.length;
     const res = await page.evaluate(([v, s, d]) => analyse(v, s, d), [v, SETUP, depth]);
+    const fresh = requested.slice(before).filter(f => f.startsWith('run-data-'));
     const web = summary(res.lines, depth);
     const nat = await native(v, depth);
     const ok = web.done && /move=\S+/.test(web.done) && web.done === nat.done && web.info === nat.info;
@@ -114,7 +116,10 @@ function stopTest() {
     if (!ok) { console.log(`      native: ${nat.done}\n              ${nat.info}`); fail = 1; }
     const data = requested.filter(f => f.startsWith('run-data-'));
     console.log(`                           data scripts loaded so far: ${data.join(', ') || 'none'}`);
-    if (v === 'frisian8' && data.length) { console.log('FAIL  frisian8 must not load data'); fail = 1; }
+    // each variant downloads exactly its own data: frisian8 its 8 x 8 network, maleys10 nothing
+    const want = { frisian8: ['run-data-eval_frisian8.js'], maleys10: [] }[v];
+    if (want && JSON.stringify(fresh) !== JSON.stringify(want)) { console.log(`FAIL  ${v} loaded ${fresh}`); fail = 1; }
+    if (v === 'maleys10' && fresh.length) { console.log('FAIL  maleys10 must not load data'); fail = 1; }
   }
 
   const book = await page.evaluate(() => bookTest());

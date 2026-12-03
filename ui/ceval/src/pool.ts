@@ -43,7 +43,7 @@ class WebWorker extends AbstractWorker {
   worker: Worker;
 
   boot(): Promise<Protocol> {
-    this.worker = new Worker(this.url);
+    this.worker = this.poolOpts.createWorker ? this.poolOpts.createWorker() : new Worker(this.url);
     const protocol = new Protocol(this.send.bind(this), this.workerOpts);
     this.worker.addEventListener('message', e => {
       protocol.received(e.data);
@@ -146,7 +146,7 @@ export default class Pool {
     if (this.poolOpts.pnacl)
       this.workers.push(new PNaClWorker(this.poolOpts.pnacl, this.poolOpts, this.protocolOpts));
     else
-      for (var i = 1; i <= 2; i++)
+      for (var i = 1; i <= (this.poolOpts.workers || 2); i++)
         this.workers.push(new WebWorker(this.poolOpts.wasm || this.poolOpts.asmjs, this.poolOpts, this.protocolOpts));
   }
 
