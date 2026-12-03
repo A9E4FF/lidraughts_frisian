@@ -65,6 +65,7 @@ fs.mkdirSync(assets, { recursive: true });
 
 for (const s of scripts) copy(path.join(pub, 'compiled', s), path.join(assets, 'compiled', s));
 copy(path.join(__dirname, 'src/local.js'), path.join(assets, 'local/local.js'));
+copy(path.join(__dirname, 'src/play.js'), path.join(assets, 'local/play.js'));
 
 // ----- css and every local file it points at -----
 
@@ -158,7 +159,7 @@ else console.log('note: public/vendor/run is missing, the page is built without 
 
 const tags = scripts.map(s => `assets/compiled/${s}`)
   .concat(hasRun ? ['engine/run-engine.js'] : [])
-  .concat(['assets/local/i18n.js', 'assets/local/local.js'])
+  .concat(['assets/local/i18n.js', 'assets/local/play.js', 'assets/local/local.js'])
   .map(src => `<script src="${src}"></script>`).join('\n');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
   .replace(/{{theme}}/g, 'light')

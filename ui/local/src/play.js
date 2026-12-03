@@ -1,0 +1,167 @@
+/*
+ * Play mode of the local site (task L4): play a whole game against rún from the analysis board.
+ *
+ * Plain ES5, loaded before local.js. The game runs in the board's own "practice with computer" mode
+ * (ui/analyse/src/practice): the computer answers with the engine's evaluation (ceval, rún through
+ * window.RunEngine), and the board's practice box shows the result. This file only:
+ *  - adds the start panel (variant, colour, level, New game) to the side,
+ *  - sets the search depth per variant and level (LEVELS below) in place of practice mode's depths,
+ *  - plays a random first move when the engine moves first, so that games do not all open alike,
+ *  - stops the engine when the game is over.
+ * The board's own markup and styles are used; no UI is rebuilt.
+ */
+(function() {
+  'use strict';
+
+  var li = window.lidraughts, R = window.DraughtsRules, $ = window.jQuery;
+
+  // rún search depth per variant and level (the data table G1 raises for Maleys).
+  // Maleys stays shallow: rún needs about 30 s for depth 4 from the start position.
+  var LEVELS = {
+    frisian8:  { easy: 4, medium: 6, strong: 8 },
+    frisian10: { easy: 4, medium: 6, strong: 8 },
+    frisian12: { easy: 3, medium: 5, strong: 7 },
+    maleys10:  { easy: 2, medium: 3, strong: 4 }
+  };
+  var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', strong: 'Strong' };
+
+  var game = null;     // the game being played: { ctrl, variant, human, depth }
+
+  // settings of the game: the page URL (?variant=&colour=&level=), set by New game
+  function urlParam(name) {
+    var m = new RegExp('[?&]' + name + '=([a-z0-9]+)').exec(location.search);
+    return m ? m[1] : null;
+  }
+
+  function variantByKey(key) {
+    var vs = R.variants().filter(function(v) { return v.key === key; });
+    return vs[0];
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  // ----- panel -----
+
+  function panelHtml(variants, current) {
+    var vopts = variants.map(function(v) {
+      return '<option value="' + esc(v.key) + '"' + (v.key === current.key ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+    }).join('');
+    var lopts = Object.keys(LEVEL_NAMES).map(function(k) {
+      return '<option value="' + k + '"' + (k === 'medium' ? ' selected' : '') + '>' + LEVEL_NAMES[k] + '</option>';
+    }).join('');
+    return '<section class="local-play practice-box sub-box">' +
+      '<div class="title">Play against rún</div>' +
+      '<div class="local-play__form">' +
+      '<label>Variant <select name="variant">' + vopts + '</select></label> ' +
+      '<label>Colour <select name="colour">' +
+        '<option value="white">White</option><option value="black">Black</option><option value="random">Random</option>' +
+      '</select></label> ' +
+      '<label>Level <select name="level">' + lopts + '</select></label> ' +
+      '<button type="button" class="button new-game">New game</button>' +
+      '</div>' +
+      '<div class="local-play__status"></div>' +
+      '</section>';
+  }
+
+  function mount(side, variants, current) {
+    side.find('.local-play').remove();
+    side.append(panelHtml(variants, current));
+  }
+
+  function status(text) {
+    $('.local-play__status').text(text || '');
+  }
+
+  // Delegated, so that it works for the panel of every board the page builds.
+  $(document).on('click', '.local-play button.new-game', function() {
+    var $p = $(this).closest('.local-play'),
+      key = $p.find('select[name=variant]').val(),
+      colour = $p.find('select[name=colour]').val(),
+      level = $p.find('select[name=level]').val();
+    if (colour === 'random') colour = Math.random() < 0.5 ? 'white' : 'black';
+    // New game starts the page again with the new settings: the board's layout hacks cannot be
+    // restarted in place (ui/analyse/src/gridHacks.ts keeps references to the old board)
+    window.location.search = '?variant=' + encodeURIComponent(key) + '&colour=' + colour + '&level=' + level;
+  });
+
+  // ----- game -----
+
+  // Every legal first move of the variant (no captures are possible in the start position).
+  // Found by asking the rules module, so no move list is hard-coded.
+  function legalFirstMoves(v) {
+    var size = [].concat(v.board.size), n = size[0] * size[1] / 2, out = [], o, d; // squares: 8x8 has 32, 10x10 50, 12x12 72
+    for (o = 1; o <= n; o++) {
+      for (d = 1; d <= n; d++) {
+        if (o === d) continue;
+        try {
+          var a = R.anaMove({ variant: v.key, fen: v.initialFen, path: '', orig: String(o), dest: String(d) });
+          if (a && a.t === 'node') out.push(o + '-' + d);
+        } catch (e) { /* not a legal move shape */ }
+      }
+    }
+    return out;
+  }
+
+  function stopGame() {
+    if (game && game.ctrl) {
+      try { game.ctrl.ceval.stop(); } catch (e) { /* engine not started */ }
+      game.ctrl.practice = undefined;
+    }
+    game = null;
+  }
+
+  // Called by local.js after each board start (and on New game).
+  function attach(ctrl, variant, orientation) {
+    var v = variantByKey(variant.key || variant), levels = LEVELS[v.key] || LEVELS.frisian10;
+    var level = urlParam('level') || 'medium';
+    var depth = levels[level] || levels.medium;
+    game = { ctrl: ctrl, variant: v, human: orientation || 'white', depth: depth };
+    // practice mode asks this for the depth at which the computer may move (see ui/analyse/src/practice)
+    ctrl.practiceDepth = function() { return depth; };
+    status('You play ' + (game.human === 'white' ? 'White' : 'Black') + ', level ' + (LEVEL_NAMES[level] || 'Medium') + '.');
+
+    var first = ctrl.turnColor() !== game.human; // the engine moves first
+    var begin = function() {
+      if (!game || game.ctrl !== ctrl) return;
+      if (ctrl.node.ply === 0 && first) {
+        // the engine's side moves first: a random legal opening move, so games vary
+        var moves = legalFirstMoves(v);
+        if (moves.length) ctrl.playUci(moves[Math.floor(Math.random() * moves.length)]);
+        return setTimeout(begin, 50);
+      }
+      ctrl.togglePractice();
+      watch();
+    };
+    setTimeout(begin, 0);
+  }
+
+  function watch() {
+    var g = game;
+    if (!g) return;
+    var ctrl = g.ctrl;
+    var timer = setInterval(function() {
+      if (game !== g) return clearInterval(timer);
+      var over = ctrl.gameOver();
+      if (over || ctrl.node.threefold) {
+        clearInterval(timer);
+        ctrl.ceval.stop();
+        status('Game over.');
+      }
+    }, 500);
+  }
+
+  function detach() {
+    stopGame();
+  }
+
+  li.localPlay = {
+    mount: mount,
+    attach: attach,
+    detach: detach,
+    LEVELS: LEVELS
+  };
+})();

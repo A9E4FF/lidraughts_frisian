@@ -20,6 +20,8 @@ export interface AnalyseApi {
   socketReceive(type: string, data: any): boolean;
   path(): Tree.Path;
   setChapter(id: string): void;
+  // the controller, for the local site's play mode (ui/local/src/play.js)
+  ctrl(): any;
 }
 
 // similar, but not identical, to game/GameData

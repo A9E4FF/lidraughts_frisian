@@ -90,7 +90,7 @@
     return m ? parseInt(m[1], 10) : 0;
   }
 
-  function userAnalysisData(v) {
+  function userAnalysisData(v, orientation) {
     var fen = v.initialFen,
       turn = fen.charAt(0) === 'B' ? 'black' : 'white',
       dests = R.dests(v.key, fen, '').dests;
@@ -110,9 +110,9 @@
         player: turn,
         status: { id: 10, name: 'created' }
       },
-      player: { id: null, color: 'white' },
-      opponent: { color: 'black', ai: null },
-      orientation: 'white',
+      player: { id: null, color: orientation || 'white' },
+      opponent: { color: orientation === 'black' ? 'white' : 'black', ai: null },
+      orientation: orientation || 'white',
       // Pref.default, except field numbers (Frisian notation) instead of algebraic coordinates
       pref: {
         animationDuration: 300,
@@ -157,12 +157,19 @@
 
   // ----- boot (startUserAnalysis in ui/site/src/main.js) -----
 
-  $(function() {
-    var variants = visibleVariants(),
-      variant = requestedVariant(variants),
-      analyse;
+  var analyse, emptySide;
+
+  // (Re)starts the board with a variant. orientation: the colour at the bottom ('white' or 'black').
+  function boot(variant, orientation) {
+    var variants = visibleVariants(), side;
+    if (li.localPlay) li.localPlay.detach();
     document.title = li.trans(window.lidraughtsLocal.i18n).noarg('analysis') + ' • ' + variant.name;
-    $('main.analyse .analyse__side').append(variantMenu(variant, variants));
+    // the side is built from the empty markup of the page each time (the board replaces the page's DOM)
+    if (!emptySide) emptySide = $('main.analyse .analyse__side').clone().empty();
+    side = emptySide.clone();
+    side.append(variantMenu(variant, variants));
+    // play-mode panel (ui/local/src/play.js); its buttons are handled on the document, so cloning is fine
+    if (li.localPlay) li.localPlay.mount(side, variants, variant);
     // ui/site's handler for .mselect is bound in an idle callback; the checkbox toggles it anyway.
 
     var socket = makeSocket(function(t, d) {
@@ -171,15 +178,22 @@
     li.socket = socket;
 
     var cfg = {
-      data: userAnalysisData(variant),
+      data: userAnalysisData(variant, orientation),
       i18n: window.lidraughtsLocal.i18n,
       explorer: { endpoint: '', tablebaseEndpoint: '' },
       initialPly: 'url',
       socketSend: socket.send
     };
     cfg.trans = li.trans(cfg.i18n);
-    cfg.$side = $('.analyse__side').clone();
+    cfg.$side = side;
     analyse = window.LidraughtsAnalyse.start(cfg);
     li.localAnalyse = analyse; // handle for tests
+    if (li.localPlay) li.localPlay.attach(analyse.ctrl(), variant, orientation);
+  }
+
+  $(function() {
+    // ?colour=black puts Black at the bottom (play mode, ui/local/src/play.js)
+    var colour = /[?&]colour=black\b/.test(location.search) ? 'black' : 'white';
+    boot(requestedVariant(visibleVariants()), colour);
   });
 })();
