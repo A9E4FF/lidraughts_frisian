@@ -71,6 +71,10 @@ class AnalysisParityTest extends Specification {
     "standard" -> "W:W27,28,32,33,38,43:B12,17,18,19,22,23:H0:F15",
     "russian" -> "W:W21,22,23,24,25,26,27,28,29,30,31,32:B1,2,3,4,5,6,7,8,9,10,11,12:H0:F1",
     "frysk" -> "W:W46,47,48,49,50:B1,2,3,4,5:H0:F1",
+    // 12x12: start position, a sideways man capture and king captures on squares past 50
+    "frisian12" -> draughts.variant.Frisian12.initialFen,
+    "frisian12" -> "W:W40,66:B39,K29:H0:F20",
+    "frisian12" -> "B:WK6,K31,34,43,49,51,52,53,55,56,62,63,64,65,66,67,68,69,70,71:B2,3,7,8,9,10,19,20,21,22,25,26:H0:F30",
     "frisian8" -> "W:W21,22,23,24,25,26,27,28,29,30,31,32:B1,2,3,4,5,6,7,8,9,10,11,12:H0:F1",
     // frisian 8x8: man on 26 can take 22 diagonally (to 17) or 18 orthogonally (to 10)
     "frisian8" -> "W:W26,30,K32:B18,22,15,7:H0:F12",
@@ -145,6 +149,7 @@ class AnalysisParityTest extends Specification {
       randomGames(draughts.variant.Brazilian, games = 2, plies = 60, seed = 4) ++
       randomGames(draughts.variant.Antidraughts, games = 2, plies = 60, seed = 5) ++
       randomGames(draughts.variant.Frysk, games = 2, plies = 60, seed = 6) ++
+      randomGames(draughts.variant.Frisian12, games = 4, plies = 100, seed = 9) ++
       randomGames(draughts.variant.Frisian8, games = 8, plies = 80, seed = 7) ++
       randomGames(draughts.variant.Maleys, games = 6, plies = 80, seed = 8)
   }
