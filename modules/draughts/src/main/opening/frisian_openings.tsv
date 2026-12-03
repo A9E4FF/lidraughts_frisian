@@ -1,0 +1,27 @@
+# Frisian draughts (10x10) opening names. Source of truth for FrisianOpeningsData.scala:
+# after editing run `python3 tools/gen_frisian_openings.py` (CI fails if the two differ).
+#
+# Columns, tab separated: code, name, moves, source
+#   moves  = the line from the start position in PDN notation with field numbers, white first
+#            ("31-26 20-25 ..."); the opening is the position after the last move listed.
+#            Transpositions are found by position, so any move order that reaches it matches.
+#   source = where the name and the moves come from (required for every row).
+# Lines starting with # and empty lines are ignored.
+G1	De lange hoek opening	31-26 20-25 37-31 14-20 32-27 17x37 41x32 16-21	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 1
+G2	De Bildtse opening	31-26 20-25 37-31 14-20 32-27 17x37 41x32 19-24 34x14 10x19	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 2
+G3	De rún opening	31-26 20-25 37-31 14-20 32-27 17x37 41x32 11-17 47-41	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 3
+G4	De Tolsma opening I	31-26 20-25 37-31 14-20 32-27 17x37 41x32 12-17	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 4
+G5	De Bootsma opening	31-26 20-25 37-31 14-20 35-30	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 5
+G6	De Tolsma opening II	35-30	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 6
+G12	De Terpstra opening I	32-27 20-24	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 12
+G13	De Gerbranda opening	31-26 20-25 34-30 25x34 40x29	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 13
+G14	De Bakker opening I	34-30 20-25 31-26 25x34 44x24	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 14
+G19	De Terpstra opening II	31-26 20-24	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 19
+G22	De Reidsma opening I	32-27 18-23	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 22
+G23	De Koopmans opening	32-27 19-24 33-28 20-25	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 23
+G29	De Reidsma opening II	34-30 20-25 39-34	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 29
+G30	De ter Feer opening	34-30 17-21 30-24	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 30
+G33	De Bakker opening II	31-26 20-25 37-31 14-20 34-30 25x34	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 33
+G34	De Reidsma opening III	31-26 18-23	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 34
+G37	De Ennema opening	34-29	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 37
+G38	De Lusoris opening	31-26 20-25 37-31 14-20 33-28	Groenveld, Openingstheorie van het Friese Damspel (Jutrijp 2001), opening 38

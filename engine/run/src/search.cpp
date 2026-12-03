@@ -1331,7 +1331,7 @@ Score Search_Local::qs(const Node & node, Score alpha, Score beta, Depth depth, 
 
       // threat position?
 
-      if (depth == 0 && pos::is_threat(node)) {
+      if (depth == 0 && (var::Variant != var::Maleys || ply <= Ply(m_sg->depth())) && pos::is_threat(node)) { // lidraughts_frisian patch 8: Maleys has threats almost everywhere; its one-ply extension is allowed only at the nominal leaves, or it never ends
          return search(node, alpha, beta, Depth(1), ply + Ply(1), false, move::None, pv); // one-ply search
       }
 

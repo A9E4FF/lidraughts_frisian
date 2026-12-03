@@ -66,7 +66,7 @@ case class AnaMove(
             destsUci = movable ?? destsUci,
             captureLength = movable ?? captLen,
             opening = (game.turns <= 30 && Variant.openingSensibleVariants(variant)) ?? {
-              FullOpeningDB findByFen fen
+              FullOpeningDB.findByFen(variant, fen)
             },
             drops = if (movable) game.situation.drops else Some(Nil),
             alternatives = alternatives

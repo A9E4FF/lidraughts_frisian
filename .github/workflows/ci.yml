@@ -108,6 +108,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Play three moves from file:// in headless Chromium
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/smoke.js
+      - name: Editor, PDN and FEN import/export for all four variants from file://
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/editor-pdn.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

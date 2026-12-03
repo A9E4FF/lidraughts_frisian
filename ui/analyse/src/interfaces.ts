@@ -20,6 +20,8 @@ export interface AnalyseApi {
   socketReceive(type: string, data: any): boolean;
   path(): Tree.Path;
   setChapter(id: string): void;
+  // redraws the board view (the local site refreshes the PDN box with it at boot)
+  redraw(): void;
 }
 
 // similar, but not identical, to game/GameData
