@@ -66,3 +66,39 @@ swaps `draughtsLog.scala` for its `main-js` twin.
 
 Known differences from the server: an `anaMove` with an unknown square returns a
 `stepFailure` (the server drops the message silently); `lastUci` is not read, as on the server.
+
+## Rules parity with rún (R7)
+
+The site's rules and rún's rules must agree move for move. Two checks run in CI (job `rules-parity`):
+
+- `src/test-js/rules-parity.js` plays random games with the site's legal moves and replays the same moves in rún's
+  own generator (`engine/run/tools/parity`, built by `engine/run/build.sh`). At every ply it compares the complete
+  legal moves (duplicate capture paths counted once), the side to move, whether the game ends, the winner at the end
+  (Maleys: a blocked side wins) and the king-move counters (the three-move rule, read from the site's FEN and from
+  the engine; a counter counts only while its king stands on that square and its side has men). Run locally with
+  `node src/test-js/rules-parity.js ../../public/compiled/draughts-rules.min.js ../../engine/run/tools/parity 300 1 400`.
+- `src/test-js/rules-pv.js` searches random positions with rún (Hub: `pos start moves=...`, `go analyze`) and plays
+  every move of every principal variation on the site's board. Hub notation of a capture is `from x to x captured...`
+  (rún's `to_hub`), matched on origin, destination and captured set.
+
+Results (3 seeds x 300 games per variant, all four variants):
+
+- 0 mismatches in legal moves, side to move, game end, winner and effective king-move counters.
+- Found and fixed: a capture of two or more pieces did not reset the mover's king-move counter. `FrisianRules.finalizeBoard`
+  returned early for the last step of a multi-capture (`finalSquare` is false there) because it still counted the
+  captures "remaining". Single captures were already right. rún and `engine/run/rules/frisian_ref.py` both reset the
+  counter on any capture. Fixed by treating a capture as complete once its captured count reaches the capture length.
+- PV check (`rules-pv.js`, 40 positions per variant, search limited to 50,000 nodes): 1,862 PV moves checked, 0 mismatches.
+  Maleys positions are taken from the first 2-7 plies only: rún's Maleys searches from deeper positions can run for
+  minutes and do not return within the node limit (see task G1).
+
+Differences that are not legal-move differences (reported, not changed here):
+
+- The site applies the Frisian endgame draws (2- and 7-move rules, `FrisianRules.maxDrawingMoves`, `autoDraw`). rún has
+  no such rule: it plays on, so the harness stops a game at the site's draw and does not compare what follows.
+  About 2-7 games in 300 per variant reach it.
+- The site keeps a king-move counter after the king it belongs to is captured (rún clears it). It cannot change a legal
+  move, because a counter only applies to a king standing on its square, but the FEN and the position hash differ.
+  The harness ignores such counters and counts them.
+- rún's search treats a repetition as a draw in every variant (`search.cpp`, `Node::is_draw`). The site does not
+  apply threefold repetition to Frisian (`DraughtsHistory.threefoldRepetition`).

@@ -60,7 +60,11 @@ trait FrisianRules extends Variant {
   }
 
   override def finalizeBoard(board: Board, uci: format.Uci.Move, captured: Option[List[Piece]], situationBefore: Situation, finalSquare: Boolean): Board = {
-    val remainingCaptures = finalSquare.fold(0, situationBefore.captureLengthFrom(uci.orig).getOrElse(0) - 1)
+    // A capture sequence is complete when its last piece is taken; the caller does not always say so with
+    // finalSquare (a full uci applied as a single move), and the king-move counter must reset on every capture.
+    val captureLength = situationBefore.captureLengthFrom(uci.orig).getOrElse(0)
+    val complete = finalSquare || captured.exists(_.size >= captureLength)
+    val remainingCaptures = if (complete) 0 else captureLength - 1
     if (remainingCaptures > 0) board
     else board.actorAt(uci.dest).fold(board) { act =>
       val tookLastMan = captured.fold(false)(_.exists(_.role == Man)) && board.count(Man, !act.color) == 0
