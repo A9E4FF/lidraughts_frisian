@@ -30,8 +30,7 @@ abstract class Variant private[variant] (
   def standard = this == Standard
   def frisian = this == Frisian
   def frisian8 = this == Frisian8
-  // Reserved for F6-F7 (lidraughts_frisian): these become `this == Frisian12` etc. once the objects exist
-  def frisian12 = id == Variant.Reserved.Frisian12.id
+  def frisian12 = this == Frisian12
   def maleys = this == Maleys
   def frysk = this == Frysk
   def antidraughts = this == Antidraughts
@@ -412,7 +411,7 @@ object Variant {
 
   // lazy: the variant objects import Variant._ during their own init, so a strict
   // val here can deadlock class initialisation when two threads touch both first
-  lazy val all = List(Standard, Frisian, Frisian8, Maleys, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
+  lazy val all = List(Standard, Frisian, Frisian8, Frisian12, Maleys, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
   lazy val byId = all map { v => (v.id, v) } toMap
   lazy val byKey = all map { v => (v.key, v) } toMap
 
@@ -423,7 +422,7 @@ object Variant {
    * `all` still holds the legacy variants so the server code keeps compiling;
    * they are removed in F9. F5-F7 append Frisian8, Frisian12 and Maleys here.
    */
-  lazy val visible: List[Variant] = List(Frisian, Frisian8, Maleys)
+  lazy val visible: List[Variant] = List(Frisian, Frisian8, Frisian12, Maleys)
   def isVisible(v: Variant): Boolean = visible contains v
 
   lazy val default: Variant = Frisian
@@ -509,6 +508,23 @@ object Variant {
         })
       }
     }).flatten.toMap
+  }
+
+  /**
+   * Men on the first `rows` rows of each side, for any board size: black on the top rows
+   * (squares 1..), white on the bottom rows (..last square). 12x12 Frisian uses 5 rows.
+   */
+  private[variant] def symmetricRanks(rows: Int, boardSize: Board.BoardSize): Map[Pos, Piece] = {
+    val perSide = rows * boardSize.width / 2
+    val black = (1 to perSide) flatMap { f => boardSize.pos.posAt(f) map { (_: Pos) -> Piece(Black, Man) } }
+    val white = (boardSize.fields - perSide + 1 to boardSize.fields) flatMap { f => boardSize.pos.posAt(f) map { (_: Pos) -> Piece(White, Man) } }
+    (black ++ white).toMap
+  }
+
+  /** Initial FEN (white to move) for a position of men only, in the site's FEN style. */
+  private[variant] def initialFenFor(pieces: Map[Pos, Piece]): String = {
+    def fields(c: Color) = pieces.collect { case (pos, Piece(`c`, Man)) => pos.fieldNumber }.toList.sorted.mkString(",")
+    s"W:W${fields(White)}:B${fields(Black)}:H0:F1"
   }
 
   private[variant] def symmetricBackrank(rank: IndexedSeq[Role], boardSize: Board.BoardSize): Map[Pos, Piece] = {
