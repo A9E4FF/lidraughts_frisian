@@ -50,6 +50,11 @@
 
   // ----- user analysis JSON (round JsonView.userAnalysisJson + RoundApi.withTree) -----
 
+  // ?colour=black puts Black at the bottom (play mode, ui/local/src/play.js)
+  function colourAtBottom() {
+    return /[?&]colour=black\b/.test(location.search) ? 'black' : 'white';
+  }
+
   function userAnalysisData(start) {
     var v = start.variant,
       fen = start.fen || v.initialFen,
@@ -71,9 +76,9 @@
         player: turn,
         status: { id: 10, name: 'created' }
       },
-      player: { id: null, color: 'white' },
-      opponent: { color: 'black', ai: null },
-      orientation: 'white',
+      player: { id: null, color: colourAtBottom() },
+      opponent: { color: colourAtBottom() === 'black' ? 'white' : 'black', ai: null },
+      orientation: colourAtBottom(),
       // Pref.default, except field numbers (Frisian notation) instead of algebraic coordinates
       pref: {
         animationDuration: 300,
@@ -124,6 +129,8 @@
       analyse;
     document.title = li.trans(L.i18n).noarg('analysis') + ' • ' + variant.name;
     $('main.analyse .analyse__side').append(variantMenu(variant, start.variants));
+    // play-mode panel (ui/local/src/play.js), part of the side the board clones below
+    if (li.localPlay) li.localPlay.mount($('main.analyse .analyse__side'), start.variants, variant);
     // ui/site's handler for .mselect is bound in an idle callback; the checkbox toggles it anyway.
 
     var socket = makeSocket(function(t, d) {
@@ -143,6 +150,7 @@
     cfg.$side = $('.analyse__side').clone();
     analyse = window.LidraughtsAnalyse.start(cfg);
     li.localAnalyse = analyse; // handle for tests
+    if (li.localPlay) li.localPlay.attach(analyse.ctrl(), variant, colourAtBottom());
     // the PDN box is filled by the view's patch: one redraw at boot shows the game or position
     analyse.redraw();
   });

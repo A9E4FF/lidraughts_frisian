@@ -38,7 +38,9 @@ function renderOffTrack(root: AnalyseCtrl, ctrl: PracticeCtrl): VNode {
 
 function renderEnd(root: AnalyseCtrl, end: string): VNode {
   const isWin = end === 'checkmate';
-  const color = (isWin && root.data.game.variant.key !== 'antidraughts') ? opposite(root.turnColor()) : root.turnColor();
+  // the side to move wins when it has no move in antidraughts and Maleys; otherwise it loses
+  const sideToMoveWins = ['antidraughts', 'maleys'].indexOf(root.data.game.variant.key) !== -1;
+  const color = (isWin && !sideToMoveWins) ? opposite(root.turnColor()) : root.turnColor();
   return h('div.player', [
     color ? h('div.no-square', h('piece.king.' + color)) : h('div.icon.off', '!'),
     h('div.instruction', [

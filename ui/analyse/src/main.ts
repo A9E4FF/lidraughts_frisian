@@ -36,6 +36,7 @@ export function start(opts: AnalyseOpts): AnalyseApi {
   return {
     socketReceive: ctrl.socket.receive,
     path: () => ctrl.path,
+    ctrl: () => ctrl,
     setChapter(id: string) {
       if (ctrl.study) ctrl.study.setChapter(id);
     },
