@@ -79,7 +79,10 @@ class AnalysisParityTest extends Specification {
     // frisian 8x8: man on 26 can take 22 diagonally (to 17) or 18 orthogonally (to 10)
     "frisian8" -> "W:W26,30,K32:B18,22,15,7:H0:F12",
     // frisian 8x8 king captures
-    "frisian8" -> "W:WK29,21:B25,18,11,14:H0:F20"
+    "frisian8" -> "W:WK29,21:B25,18,11,14:H0:F20",
+    // maleys: man capture over an empty square, then sideways; king capture across a gap
+    "maleys" -> "W:W33:B19,22:H0:F10",
+    "maleys" -> "W:WK46:B12,22,32:H0:F20"
   )
 
   // Deterministic random games: every position gets anaDests requests (normal, fullCapture,
@@ -146,8 +149,9 @@ class AnalysisParityTest extends Specification {
       randomGames(draughts.variant.Brazilian, games = 2, plies = 60, seed = 4) ++
       randomGames(draughts.variant.Antidraughts, games = 2, plies = 60, seed = 5) ++
       randomGames(draughts.variant.Frysk, games = 2, plies = 60, seed = 6) ++
-      randomGames(draughts.variant.Frisian12, games = 4, plies = 100, seed = 8) ++
-      randomGames(draughts.variant.Frisian8, games = 8, plies = 80, seed = 7)
+      randomGames(draughts.variant.Frisian12, games = 4, plies = 100, seed = 9) ++
+      randomGames(draughts.variant.Frisian8, games = 8, plies = 80, seed = 7) ++
+      randomGames(draughts.variant.Maleys, games = 6, plies = 80, seed = 8)
   }
 
   "the local analysis answers" should {

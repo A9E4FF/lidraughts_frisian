@@ -8,7 +8,9 @@ export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key:
 
   if (piece === undefined || isNaN(field)) return new Array<cg.Key>();
 
-  const frisianVariant = variant && (variant === "frisian" || variant === "frisian8" || variant === "frisian12" || variant === "frysk"),
+  // Maleys: men capture across an empty square (landing three steps away), kings also move straight
+  const maleys = variant === "maleys",
+    frisianVariant = variant && (variant === "frisian" || variant === "frisian8" || variant === "frisian12" || variant === "frysk" || maleys),
     tables = moveTables(boardSize),
     movesUp = tables.up,
     movesDown = tables.down,
@@ -18,6 +20,29 @@ export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key:
   switch (piece.role) {
 
     case 'man':
+
+      if (maleys) {
+        const steps: number[][][] = [movesUp, movesDown];
+        for (let d = 0; d < 3; d++) {
+          for (let i = 0; i < (d < 2 ? 3 : 2); i++) {
+            const table = d < 2 ? steps[d] : movesHorizontal,
+              forward = i < 2 && (d === 0 ? piece.color === 'white' : d === 1 && piece.color === 'black');
+            // gap square: an own piece there can never make way during the opponent's move
+            const gap = table[field][i];
+            if (gap === -1) continue;
+            if (forward) dests.push(field2key(gap));
+            const pg = pieces[field2key(gap)];
+            if (pg !== undefined && pg.color === piece.color) continue;
+            const over = table[gap][i];
+            if (over === -1) continue;
+            const pc = pieces[field2key(over)];
+            if (pc !== undefined && pc.color === piece.color) continue;
+            const land = table[over][i];
+            if (land !== -1) dests.push(field2key(land));
+          }
+        }
+        break;
+      }
 
       //
       //It is always impossible to premove a capture if the first field in that direction contains a piece of our own color:
@@ -87,7 +112,7 @@ export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key:
       for (let i = 0; i < (frisianVariant ? 3 : 2); i++) {
         let f = movesUp[field][i], k = 0;
         while (f != -1) {
-          if (i < 2 || k > 0)
+          if (i < 2 || k > 0 || maleys)
             dests.push(field2key(f));
           f = movesUp[f][i];
           k++;
@@ -97,7 +122,7 @@ export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key:
       for (let i = 0; i < (frisianVariant ? 3 : 2); i++) {
         let f = movesDown[field][i], k = 0;
         while (f != -1) {
-          if (i < 2 || k > 0)
+          if (i < 2 || k > 0 || maleys)
             dests.push(field2key(f));
           f = movesDown[f][i];
           k++;
@@ -108,7 +133,7 @@ export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key:
         for (let i = 0; i < 2; i++) {
           let f = movesHorizontal[field][i], k = 0;
           while (f != -1) {
-            if (k > 0)
+            if (k > 0 || maleys)
               dests.push(field2key(f));
             f = movesHorizontal[f][i];
             k++;
