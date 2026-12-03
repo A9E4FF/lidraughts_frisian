@@ -29,6 +29,10 @@ abstract class Variant private[variant] (
 
   def standard = this == Standard
   def frisian = this == Frisian
+  // Reserved for F5-F7 (lidraughts_frisian): these become `this == Frisian8` etc. once the objects exist
+  def frisian8 = id == Variant.Reserved.Frisian8.id
+  def frisian12 = id == Variant.Reserved.Frisian12.id
+  def maleys = id == Variant.Reserved.Maleys.id
   def frysk = this == Frysk
   def antidraughts = this == Antidraughts
   def breakthrough = this == Breakthrough
@@ -36,7 +40,8 @@ abstract class Variant private[variant] (
   def brazilian = this == Brazilian
   def fromPosition = this == FromPosition
 
-  def frisianVariant = frisian || frysk
+  // Gates Frisian-family logic (king-move limit, kingMoves in FEN, no threefold, ...)
+  def frisianVariant = frisian || frisian8 || frisian12 || maleys || frysk
   def exotic = !standard
 
   def isValidPromotion(promotion: Option[PromotableRole]) = promotion match {
@@ -382,13 +387,43 @@ object Variant {
     Left
   )
 
-  val all = List(Standard, Frisian, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
-  val byId = all map { v => (v.id, v) } toMap
-  val byKey = all map { v => (v.key, v) } toMap
+  // lazy: the variant objects import Variant._ during their own init, so a strict
+  // val here can deadlock class initialisation when two threads touch both first
+  lazy val all = List(Standard, Frisian, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
+  lazy val byId = all map { v => (v.id, v) } toMap
+  lazy val byKey = all map { v => (v.key, v) } toMap
 
-  val allVariants = all.filter(FromPosition !=)
+  lazy val allVariants = all.filter(FromPosition !=)
 
-  val default = Standard
+  /**
+   * Variants offered on the lidraughts_frisian site (pickers, analysis, editor).
+   * `all` still holds the legacy variants so the server code keeps compiling;
+   * they are removed in F9. F5-F7 append Frisian8, Frisian12 and Maleys here.
+   */
+  lazy val visible: List[Variant] = List(Frisian)
+  def isVisible(v: Variant): Boolean = visible contains v
+
+  lazy val default: Variant = Frisian
+
+  /**
+   * Ids, internal gameTypes and keys reserved for the variants added in F5-F7.
+   * F5-F7 create the case objects with exactly these values.
+   *
+   * gameType is lidraughts' internal number (also written as the PDN GameType
+   * first field). Official PDN numbers are only defined for 10x10 Frisian (40),
+   * so new variants get unused internal numbers (lidraughts already uses 96-99).
+   * PDN GameType strings for F8 (export/import):
+   *   Frisian 8x8:   40,W,8,8,N2,0
+   *   Frisian 12x12: 40,W,12,12,N2,0
+   *   Maleys 10x10:  no official number (internal 93)
+   */
+  object Reserved {
+    final case class Slot(id: Int, gameType: Int, key: String, name: String)
+    val Frisian8 = Slot(id = 13, gameType = 95, key = "frisian8", name = "Frisian 8x8")
+    val Frisian12 = Slot(id = 14, gameType = 94, key = "frisian12", name = "Frisian 12x12")
+    val Maleys = Slot(id = 15, gameType = 93, key = "maleys", name = "Maleys")
+    val all = List(Frisian8, Frisian12, Maleys)
+  }
 
   def apply(id: Int): Option[Variant] = byId get id
   def apply(key: String): Option[Variant] = byKey get key
@@ -403,7 +438,7 @@ object Variant {
 
   def exists(id: Int): Boolean = byId contains id
 
-  val openingSensibleVariants: Set[Variant] = Set(
+  lazy val openingSensibleVariants: Set[Variant] = Set(
     draughts.variant.Standard,
     draughts.variant.Frisian,
     draughts.variant.Breakthrough,
@@ -411,7 +446,7 @@ object Variant {
     draughts.variant.Brazilian
   )
 
-  val divisionSensibleVariants: Set[Variant] = Set(
+  lazy val divisionSensibleVariants: Set[Variant] = Set(
     draughts.variant.Standard,
     draughts.variant.Frisian,
     draughts.variant.Antidraughts,
