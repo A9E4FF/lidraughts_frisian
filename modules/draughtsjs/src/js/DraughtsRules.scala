@@ -60,6 +60,10 @@ object DraughtsRules {
       identity
     ))
 
+  /** Every complete legal move and the game status of a position (rules parity harness, R7). */
+  @JSExport
+  def situation(variant: String, fen: String): js.Any = toJs(Parity.situationJson(variant, fen))
+
   @JSExport
   def variants(): js.Any = toJs(Helpers.variants)
 
