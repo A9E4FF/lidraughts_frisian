@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Draughts rules smoke test</title>
+<!-- Open from disk after `sbt draughtsJS/rulesJs` (core/): checks the rules run from file:// -->
+<script src="../../../../public/compiled/draughts-rules.min.js"></script>
+</head>
+<body>
+<pre id="out">running...</pre>
+<script>
+  var R = window.DraughtsRules;
+  var fen = R.initialFen('frisian');
+  var dests = R.anaDests({ variant: 'frisian', fen: fen, path: '' });
+  var node = R.anaMove({ variant: 'frisian', fen: fen, path: '', orig: '32', dest: '28' });
+  var pdn = R.importPdn('[GameType "40"]\n1. 32-28 19-23 2. 28x19 14x23 *');
+  document.getElementById('out').textContent = JSON.stringify({ dests: dests, node: node, pdn: pdn }, null, 1);
+</script>
+</body>
+</html>

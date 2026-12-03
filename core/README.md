@@ -15,7 +15,11 @@ the full server build needs. It is the base for:
 ## Commands
 
     cd core
-    sbt draughts/test      # compile the rules and run their tests
+    sbt draughts/test             # compile the rules and run their tests
+    sbt draughtsjsParity/test     # local analysis answers vs the real server classes
+    sbt draughtsJS/rulesJs        # rules for the browser -> public/compiled/draughts-rules.min.js
+
+`draughtsJS` compiles the same sources with Scala.js; see `modules/draughtsjs/README.md`.
 
 The sources stay in `modules/draughts/src`; `core/build.sbt` only points at them, so the
 server build and this build always compile the same code.

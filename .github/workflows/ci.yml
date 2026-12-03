@@ -20,6 +20,27 @@ jobs:
         working-directory: core
         run: sbt draughts/test
 
+  rules-js:
+    name: Rules in the browser (Scala.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: sbt/setup-sbt@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Compare local answers with the server classes (JVM) and build the JS
+        working-directory: core
+        run: sbt draughtsjsParity/test draughtsJS/fastLinkJS draughtsJS/rulesJs
+      - name: Replay the same requests in Node, debug and optimised builds
+        run: |
+          node modules/draughtsjs/src/test-js/parity.js core/draughts-js/target/scala-2.11/draughts-js-fastopt/main.js core/draughts-js/target/parity-cases.json
+          node modules/draughtsjs/src/test-js/parity.js public/compiled/draughts-rules.min.js core/draughts-js/target/parity-cases.json
+
   ui:
     name: UI build
     runs-on: ubuntu-latest
