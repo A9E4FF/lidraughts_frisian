@@ -55,8 +55,8 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
       await page.evaluate(() => {
         const c = window.lidraughts.localAnalyse.ctrl(), d = c.draughtsground.state.movable.dests;
         const o = Object.keys(d)[0];
-        const uci = (c.node.destsUci && c.node.destsUci[0]) || (o + '-' + d[o][0]);
-        c.playUci(uci);
+        if (c.node.destsUci && c.node.destsUci.length) c.playUci(c.node.destsUci[0]); // a capture: its full uci
+        else c.sendMove(o, d[o][0]);
       });
       plies++;
       // rún: its reply (or the end of the game)

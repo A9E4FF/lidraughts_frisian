@@ -66,6 +66,10 @@ object DraughtsRules {
   @JSExport
   def initialFen(variant: String): String = Helpers.initialFen(variant)
 
+  /** The ply of a position (the root of an analysis tree: odd when black is to move). */
+  @JSExport
+  def ply(variant: String, fen: String): Int = Helpers.ply(variant, fen)
+
   /** The FEN as the server would store it, or null if it is not a valid position. */
   @JSExport
   def normalizeFen(variant: String, fen: String): String = Helpers.normalizeFen(variant, fen).orNull

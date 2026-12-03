@@ -130,7 +130,10 @@
       if (ctrl.node.ply === 0 && first) {
         // the engine's side moves first: a random legal opening move, so games vary
         var moves = legalFirstMoves(v);
-        if (moves.length) ctrl.playUci(moves[Math.floor(Math.random() * moves.length)]);
+        if (moves.length) {
+          var pick = moves[Math.floor(Math.random() * moves.length)].split('-');
+          ctrl.sendMove(pick[0], pick[1]); // a plain move: orig and dest (playUci wants a capture-style uci)
+        }
         return setTimeout(begin, 50);
       }
       ctrl.togglePractice();

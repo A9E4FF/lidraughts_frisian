@@ -39,7 +39,8 @@ export function start(opts: AnalyseOpts): AnalyseApi {
     ctrl: () => ctrl,
     setChapter(id: string) {
       if (ctrl.study) ctrl.study.setChapter(id);
-    }
+    },
+    redraw
   }
 }
 
