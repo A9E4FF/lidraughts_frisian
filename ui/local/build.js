@@ -215,4 +215,7 @@ for (const page of pages) {
   fs.writeFileSync(path.join(outDir, page.name), html);
 }
 
-console.log(`local site (${cssMode} build, ${Object.keys(i18n).length} strings, ${pages.length} pages) -> ${path.relative(root, outDir)}`);
+// the homepage has no scripts of its own: a plain page with links to the other pages
+copy(path.join(__dirname, 'home.html'), path.join(outDir, 'home.html'));
+
+console.log(`local site (${cssMode} build, ${Object.keys(i18n).length} strings, ${pages.length + 1} pages) -> ${path.relative(root, outDir)}`);

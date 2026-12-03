@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frisian Draughts</title>
+<meta name="description" content="Frisian and Maleys draughts on your own computer: analysis, play against rún, and a board editor.">
+<style>
+:root {
+  --bg: #efefef; --panel: #ffffff; --ink: #2b2b2b; --muted: #6b6b6b; --line: #dcdcdc;
+  --nav: #2b2b2b; --nav-ink: #f2f2f2; --accent: #3f8f4f; --accent-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1f1f1f; --panel: #2a2a2a; --ink: #ececec; --muted: #a8a8a8; --line: #3a3a3a;
+    --nav: #111111; --nav-ink: #f2f2f2; --accent: #5aa86a; --accent-ink: #111111;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1f1f1f; --panel: #2a2a2a; --ink: #ececec; --muted: #a8a8a8; --line: #3a3a3a;
+  --nav: #111111; --nav-ink: #f2f2f2; --accent: #5aa86a; --accent-ink: #111111;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--ink); min-height: 100vh;
+  font: 15px/1.5 "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+}
+.nav {
+  background: var(--nav); color: var(--nav-ink); height: 48px;
+  display: flex; align-items: center; padding: 0 16px; font-weight: 700;
+}
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 28px; margin: 8px 0 6px; }
+.lead { color: var(--muted); margin: 0 0 24px; max-width: 62ch; }
+.cards { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+.card {
+  background: var(--panel); border: 1px solid var(--line); padding: 16px; display: grid; gap: 8px;
+  align-content: start;
+}
+.card h2 { font-size: 17px; margin: 0; }
+.card p { margin: 0; color: var(--muted); font-size: 14px; }
+a.btn {
+  display: inline-block; margin-top: 4px; justify-self: start;
+  background: var(--accent); color: var(--accent-ink); text-decoration: none;
+  padding: 8px 14px; font-weight: 600; min-height: 38px; line-height: 22px;
+}
+a.btn:focus-visible { outline: 2px solid #3a7bd5; outline-offset: 2px; }
+.variants { margin-top: 32px; }
+.variants h2 { font-size: 17px; margin: 0 0 8px; }
+.variants ul { margin: 0; padding-left: 20px; color: var(--muted); }
+.note { margin-top: 28px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="nav">Frisian Draughts</header>
+<main>
+  <h1>Frisian draughts, on your computer</h1>
+  <p class="lead">
+    Analyse and play Frisian and Maleys draughts in your browser. The engine (rún) runs on your
+    own computer, so nothing is sent to a server.
+  </p>
+
+  <section class="cards" aria-label="Sections">
+    <article class="card">
+      <h2>Analysis board</h2>
+      <p>Set up moves, step through games, and see engine evaluations for each position.</p>
+      <a class="btn" href="index.html">Open the analysis board</a>
+    </article>
+    <article class="card">
+      <h2>Play against rún</h2>
+      <p>Play a whole game against the engine, at easy, medium or strong level.</p>
+      <a class="btn" href="index.html">Start a game</a>
+    </article>
+    <article class="card">
+      <h2>Board editor</h2>
+      <p>Place pieces on the board to build a starting position, then open it for analysis.</p>
+      <a class="btn" href="editor.html">Open the editor</a>
+    </article>
+  </section>
+
+  <section class="variants" aria-label="Variants">
+    <h2>Variants</h2>
+    <ul>
+      <li>Frisian 8x8: three rows of men each side.</li>
+      <li>Frisian 10x10: the standard Frisian board.</li>
+      <li>Frisian 12x12: five rows of men each side.</li>
+      <li>Maleys 10x10.</li>
+    </ul>
+  </section>
+
+  <p class="note">
+    Saved games and the board theme stay in this browser only. To run the site from a local web
+    server instead of opening the files, see the README in ui/local.
+  </p>
+</main>
+</body>
+</html>
