@@ -116,6 +116,8 @@
 
   // Called by local.js after each board start (and on New game).
   function attach(ctrl, variant, orientation) {
+    // play mode only when a game was asked for (New game sets ?level=); plain analysis is unchanged
+    if (!urlParam('level')) { game = null; return; }
     var v = variantByKey(variant.key || variant), levels = LEVELS[v.key] || LEVELS.frisian10;
     var level = urlParam('level') || 'medium';
     var depth = levels[level] || levels.medium;
