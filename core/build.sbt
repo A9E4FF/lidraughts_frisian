@@ -12,6 +12,7 @@ lazy val draughts = (project in file("draughts"))
     name := "draughts-core",
     Compile / scalaSource := baseDirectory.value / ".." / ".." / "modules" / "draughts" / "src" / "main",
     Test / scalaSource := baseDirectory.value / ".." / ".." / "modules" / "draughts" / "src" / "test",
+    Test / resourceDirectory := baseDirectory.value / ".." / ".." / "modules" / "draughts" / "src" / "test" / "resources",
     scalacOptions ++= Seq(
       "-deprecation", "-unchecked", "-feature", "-language:_",
       "-Xfatal-warnings", "-Ywarn-dead-code",

@@ -32,7 +32,7 @@ abstract class Variant private[variant] (
   // Reserved for F5-F7 (lidraughts_frisian): these become `this == Frisian8` etc. once the objects exist
   def frisian8 = id == Variant.Reserved.Frisian8.id
   def frisian12 = id == Variant.Reserved.Frisian12.id
-  def maleys = id == Variant.Reserved.Maleys.id
+  def maleys = this == Maleys
   def frysk = this == Frysk
   def antidraughts = this == Antidraughts
   def breakthrough = this == Breakthrough
@@ -49,6 +49,15 @@ abstract class Variant private[variant] (
     case Some(King) => true
     case _ => false
   }
+
+  /**
+   * Capture shapes. A man captures the opponent piece `manCaptureDistance` steps away when every
+   * square before it is empty (1 = adjacent piece, as in most variants; Maleys: 2, so the man jumps
+   * an empty square and the piece). A king captures only when at least `kingCaptureMinGap` empty
+   * squares lie between it and the piece (Maleys: 1).
+   */
+  def manCaptureDistance: Int = 1
+  def kingCaptureMinGap: Int = 0
 
   def getCaptureValue(board: Board, taken: List[Pos]) = taken.length
   def getCaptureValue(board: Board, taken: Pos) = 1
@@ -141,9 +150,20 @@ abstract class Variant private[variant] (
     // "transposition table", dramatically reduces calculation time for extreme frisian positions like W:WK50:B3,7,10,12,13,14,17,20,21,23,25,30,32,36,38,39,41,43,K47
     var extraCaptsCache: Option[scala.collection.mutable.LongMap[Int]] = None
 
+    // the square `manCaptureDistance` steps away in walkDir, if every square before it is empty
+    def victimSquare(walkDir: Direction, curBoard: Board, curPos: PosMotion): Option[PosMotion] = {
+      @tailrec def walk(p: PosMotion, steps: Int): Option[PosMotion] =
+        walkDir._2(p) match {
+          case Some(next) if steps == 1 => Some(next)
+          case Some(next) if curBoard(next).isEmpty => walk(next, steps - 1)
+          case _ => None
+        }
+      walk(curPos, manCaptureDistance)
+    }
+
     def walkCaptures(walkDir: Direction, curBoard: Board, curPos: PosMotion, destPos: Option[PosMotion], destBoard: Option[Board], allSquares: List[Pos], allTaken: List[Pos], captureValue: Int): Int =
       if (extraCaptsCache.exists(_.size > maxCache)) 0
-      else walkDir._2(curPos) match {
+      else victimSquare(walkDir, curBoard, curPos) match {
         case Some(nextPos) =>
           curBoard(nextPos) match {
             case Some(captPiece) if captPiece.isNot(actor.color) && !captPiece.isGhost =>
@@ -220,14 +240,14 @@ abstract class Variant private[variant] (
     var extraCaptsCache: Option[scala.collection.mutable.LongMap[Int]] = None
 
     @tailrec
-    def walkUntilCapture(walkDir: Direction, curBoard: Board, curPos: PosMotion, destPos: Option[PosMotion], destBoard: Option[Board], allSquares: List[Pos], allTaken: List[Pos], captureValue: Int): Int =
+    def walkUntilCapture(walkDir: Direction, curBoard: Board, curPos: PosMotion, destPos: Option[PosMotion], destBoard: Option[Board], allSquares: List[Pos], allTaken: List[Pos], captureValue: Int, emptyWalked: Int = 0): Int =
       if (extraCaptsCache.exists(_.size > maxCache)) 0
       else walkDir._2(curPos) match {
         case Some(nextPos) =>
           curBoard(nextPos) match {
             case None =>
-              walkUntilCapture(walkDir, curBoard.moveUnsafe(curPos, nextPos, actor.piece), nextPos, destPos, destBoard, allSquares, allTaken, captureValue)
-            case Some(captPiece) if captPiece.isNot(actor.color) && !captPiece.isGhost =>
+              walkUntilCapture(walkDir, curBoard.moveUnsafe(curPos, nextPos, actor.piece), nextPos, destPos, destBoard, allSquares, allTaken, captureValue, emptyWalked + 1)
+            case Some(captPiece) if captPiece.isNot(actor.color) && !captPiece.isGhost && emptyWalked >= kingCaptureMinGap =>
               walkDir._2(nextPos) match {
                 case Some(landingPos) if curBoard(landingPos).isEmpty =>
                   val boardAfter = curBoard.takingUnsafe(curPos, landingPos, actor.piece, nextPos, captPiece)
@@ -299,6 +319,9 @@ abstract class Variant private[variant] (
   }
 
   def checkmate(situation: Situation) = situation.validMoves.isEmpty
+
+  /** True when the side to move has no legal move but still has pieces on the board. */
+  def blocked(situation: Situation) = situation.checkMate && situation.actors.nonEmpty
 
   // In most variants, the winner is the last player to have played and there is a possibility of either a traditional
   // checkmate or a variant end condition
@@ -389,7 +412,7 @@ object Variant {
 
   // lazy: the variant objects import Variant._ during their own init, so a strict
   // val here can deadlock class initialisation when two threads touch both first
-  lazy val all = List(Standard, Frisian, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
+  lazy val all = List(Standard, Frisian, Maleys, Frysk, Antidraughts, Breakthrough, Russian, Brazilian, FromPosition)
   lazy val byId = all map { v => (v.id, v) } toMap
   lazy val byKey = all map { v => (v.key, v) } toMap
 
@@ -400,7 +423,7 @@ object Variant {
    * `all` still holds the legacy variants so the server code keeps compiling;
    * they are removed in F9. F5-F7 append Frisian8, Frisian12 and Maleys here.
    */
-  lazy val visible: List[Variant] = List(Frisian)
+  lazy val visible: List[Variant] = List(Frisian, Maleys)
   def isVisible(v: Variant): Boolean = visible contains v
 
   lazy val default: Variant = Frisian

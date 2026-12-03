@@ -11,7 +11,7 @@ class VariantRegistryTest extends DraughtsTest {
       Variant.orDefault("nope") must_== Frisian
     }
     "only offer the Frisian family" in {
-      Variant.visible must_== List(Frisian)
+      Variant.visible must_== List(Frisian, Maleys)
       Variant.visible forall Variant.all.contains must beTrue
       Variant.isVisible(Standard) must beFalse
     }

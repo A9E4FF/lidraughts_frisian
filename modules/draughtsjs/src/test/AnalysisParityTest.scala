@@ -70,7 +70,10 @@ class AnalysisParityTest extends Specification {
     "frisian" -> "B:W27,28,32,33,38:B18,19,22,23:H0:F15",
     "standard" -> "W:W27,28,32,33,38,43:B12,17,18,19,22,23:H0:F15",
     "russian" -> "W:W21,22,23,24,25,26,27,28,29,30,31,32:B1,2,3,4,5,6,7,8,9,10,11,12:H0:F1",
-    "frysk" -> "W:W46,47,48,49,50:B1,2,3,4,5:H0:F1"
+    "frysk" -> "W:W46,47,48,49,50:B1,2,3,4,5:H0:F1",
+    // maleys: man capture over an empty square, then sideways; king capture across a gap
+    "maleys" -> "W:W33:B19,22:H0:F10",
+    "maleys" -> "W:WK46:B12,22,32:H0:F20"
   )
 
   // Deterministic random games: every position gets anaDests requests (normal, fullCapture,
@@ -136,7 +139,8 @@ class AnalysisParityTest extends Specification {
       randomGames(draughts.variant.Russian, games = 3, plies = 60, seed = 3) ++
       randomGames(draughts.variant.Brazilian, games = 2, plies = 60, seed = 4) ++
       randomGames(draughts.variant.Antidraughts, games = 2, plies = 60, seed = 5) ++
-      randomGames(draughts.variant.Frysk, games = 2, plies = 60, seed = 6)
+      randomGames(draughts.variant.Frysk, games = 2, plies = 60, seed = 6) ++
+      randomGames(draughts.variant.Maleys, games = 6, plies = 80, seed = 7)
   }
 
   "the local analysis answers" should {
