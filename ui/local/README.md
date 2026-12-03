@@ -59,3 +59,18 @@ places a position in the editor, opens it in the analysis board, plays a move, d
 PDN, opens it from the file picker, imports the whole game, exports it and imports the file
 again, comparing the FENs. Screenshots go to `dist/local-site-screenshots/`.
 
+
+## Run on localhost
+
+Opening `dist/local-site/home.html` from disk works. To run the site through a local web server
+instead (same pages, same results):
+
+```sh
+sh ui/local/build.sh              # once, or after a change to the site
+node ui/local/serve.js            # then open http://localhost:8080/
+node ui/local/serve.js 9000       # another port
+```
+
+`serve.js` uses only Node (no install). It listens on 127.0.0.1 only, so other computers on your
+network cannot reach it, and it serves only files inside the site folder. Stop it with Ctrl+C.
+The smoke test runs against a server too: `LOCAL_SITE_URL=http://localhost:8080/index.html node ui/local/test/smoke.js`.

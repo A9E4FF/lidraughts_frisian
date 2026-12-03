@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
 const siteDir = path.resolve(root, process.argv[2] || 'dist/local-site');
 const shotDir = path.resolve(root, process.argv[3] || 'dist/local-site-screenshots');
-const url = 'file://' + path.join(siteDir, 'index.html');
+const url = process.env.LOCAL_SITE_URL || ('file://' + path.join(siteDir, 'index.html'));
 
 // Frisian 10x10: 1. 32-28 19-23 2. 28x19 (white takes on 23)
 const moves = [['32', '28'], ['19', '23'], ['28', '19']];
