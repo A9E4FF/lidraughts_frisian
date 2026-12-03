@@ -15,13 +15,13 @@
 
   var li = window.lidraughts, R = window.DraughtsRules, $ = window.jQuery;
 
-  // rún search depth per variant and level (the data table G1 raises for Maleys).
-  // Maleys stays shallow: rún needs about 30 s for depth 4 from the start position.
+  // rún search depth per variant and level (a data table). Maleys is fast since PR #17 (depth 8 in about
+  // 0.1 s from the start position), so its levels go up with the others.
   var LEVELS = {
     frisian8:  { easy: 4, medium: 6, strong: 8 },
     frisian10: { easy: 4, medium: 6, strong: 8 },
     frisian12: { easy: 3, medium: 5, strong: 7 },
-    maleys10:  { easy: 2, medium: 3, strong: 4 }
+    maleys10:  { easy: 4, medium: 6, strong: 8 }
   };
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', strong: 'Strong' };
 
