@@ -138,4 +138,81 @@
   li.localGameAnalysis = function(ctrl, redraw) {
     return run(ctrl, redraw);
   };
+
+  // the evaluation graph under the side panel: white's winning chances at each mainline ply, as an
+  // inline SVG (lidraughts' own chart needs Highcharts and its loaders; this page keeps to plain SVG).
+  // A click on the graph jumps to that ply.
+  function drawChart(ctrl) {
+    var el = document.getElementById('local-acpl-chart');
+    if (!el) return;
+    var pts = [], n = ctrl.tree.root;
+    pts.push(n.eval ? n.eval.cp : 0);
+    while (n.children && n.children[0]) {
+      n = n.children[0];
+      pts.push(n.eval ? n.eval.cp : (pts[pts.length - 1] || 0));
+    }
+    var W = 400, H = 120;
+    var wc = function(cp) { return 2 / (1 + Math.exp(-0.004 * cp)) - 1; };
+    var xs = function(i) { return pts.length < 2 ? 0 : i * W / (pts.length - 1); };
+    var ys = function(cp) { return H / 2 - wc(cp) * H / 2; };
+    var d = pts.map(function(cp, i) { return (i ? 'L' : 'M') + xs(i).toFixed(1) + ',' + ys(cp).toFixed(1); }).join(' ');
+    var svgNS = 'http://www.w3.org/2000/svg';
+    el.innerHTML = '';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', H);
+    svg.style.cssText = 'display:block;background:#fff;border:1px solid #dcdcdc;cursor:pointer';
+    var mid = document.createElementNS(svgNS, 'line');
+    mid.setAttribute('x1', 0); mid.setAttribute('x2', W); mid.setAttribute('y1', H / 2); mid.setAttribute('y2', H / 2);
+    mid.setAttribute('stroke', '#bbb');
+    svg.appendChild(mid);
+    var line = document.createElementNS(svgNS, 'path');
+    line.setAttribute('d', d);
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', '#3f8f4f');
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(line);
+    svg.addEventListener('click', function(e) {
+      var r = svg.getBoundingClientRect();
+      var i = Math.round((e.clientX - r.left) / r.width * (pts.length - 1));
+      var plies = mainlinePlies(ctrl);
+      if (i >= 0 && i < plies.length) ctrl.userJump(ctrl.mainlinePathToPly(plies[i]));
+    });
+    el.appendChild(svg);
+  }
+
+  // side panel: "Computer analysis" button and the chart (mounted by local.js at boot)
+  li.localGameAnalysisPanel = {
+    mount: function(side, analyse) {
+      var box = document.createElement('div');
+      box.className = 'local-analysis';
+      box.style.cssText = 'margin-top:12px';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'button';
+      btn.textContent = 'Computer analysis';
+      var status = document.createElement('p');
+      status.style.cssText = 'margin:6px 0 0;font-size:12px;color:#7a7a7a;min-height:1.2em';
+      var chart = document.createElement('div');
+      chart.id = 'local-acpl-chart';
+      chart.style.cssText = 'margin-top:8px';
+      box.appendChild(btn);
+      box.appendChild(status);
+      box.appendChild(chart);
+      side.append(box);
+      btn.onclick = function() {
+        if (running) return;
+        status.textContent = 'Analysing the game with rún: depth ' + DEPTH + ', one position at a time...';
+        btn.disabled = true;
+        run(analyse.ctrl(), analyse.redraw).then(function(ok) {
+          btn.disabled = false;
+          status.textContent = ok ? 'Done. Average centipawn loss and move marks are on the moves.' : 'The analysis stopped; try again.';
+          if (ok) drawChart(analyse.ctrl());
+        });
+      };
+    }
+  };
 })();

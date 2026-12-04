@@ -156,6 +156,7 @@
     analyse = window.LidraughtsAnalyse.start(cfg);
     li.localAnalyse = analyse; // handle for tests
     if (li.localPlay) li.localPlay.attach(analyse.ctrl(), variant, colourAtBottom());
+    if (li.localGameAnalysisPanel) li.localGameAnalysisPanel.mount($('main.analyse .analyse__side'), analyse);
     // the PDN box is filled by the view's patch: one redraw at boot shows the game or position
     analyse.redraw();
   });
