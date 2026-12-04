@@ -106,6 +106,11 @@
     };
     return {
       send: function(t, d) {
+        // computer analysis of the whole game: rún on each mainline position (analysis.js)
+        if (t === 'requestAnalysis') {
+          if (li.localGameAnalysis && li.localAnalyse) li.localGameAnalysis(li.localAnalyse.ctrl(), li.localAnalyse.redraw);
+          return;
+        }
         var handler = handlers[t];
         if (!handler) return; // startWatching, evalGet, evalPut, forecasts, ...: nothing to do locally
         var answer = handler(d);

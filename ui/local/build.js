@@ -68,7 +68,7 @@ const pages = [{
   name: 'index.html',
   template: 'index.html',
   bundles: [bundle('lidraughts.deps.js'), bundle('lidraughts.site.js'), 'draughts-rules.min.js', bundle('lidraughts.analyse.js')],
-  local: ['common.js', 'start.js', 'links.js', 'play.js', 'local.js'],
+  local: ['common.js', 'start.js', 'links.js', 'play.js', 'analysis.js', 'local.js'],
   engine: true
 }, {
   name: 'editor.html',
