@@ -162,6 +162,51 @@
     return job;
   };
 
+  // ---- pattern terms (Frisian 10 x 10; engine/run/src/terms.cpp, the Hub command "terms") -------------------------
+  // R.evalTerms(variant, fen) -> Promise<{total, pattern, material, wolf, promo, bias, control: [50 numbers]}> or null,
+  // in men from White's point of view. Runs in a worker of its own (the analysis worker may be searching).
+  var termsWorker = null, termsChain = Promise.resolve();
+
+  function termsOne(fen) {
+    if (!termsWorker) {
+      termsWorker = new EngineWorker();
+      termsWorker.postMessage('set-param name=variant value=frisian10');
+    }
+    var w = termsWorker;
+    return new Promise(function (resolve) {
+      var terms = null, control = null;
+      var timer = setTimeout(function () { done(null); }, 20000);
+      function done(r) {
+        clearTimeout(timer);
+        w.removeEventListener('message', onMsg);
+        resolve(r);
+      }
+      function onMsg(e) {
+        if (typeof e.data !== 'string') return;
+        if (/^error/.test(e.data)) return done(null);
+        var t = /^terms total=(\S+) pattern=(\S+) material=(\S+) wolf=(\S+) promo=(\S+) bias=(\S+)/.exec(e.data);
+        if (t) terms = { total: +t[1], pattern: +t[2], material: +t[3], wolf: +t[4], promo: +t[5], bias: +t[6] };
+        var c = /^control values="([^"]*)"/.exec(e.data);
+        if (c) control = c[1].split(',').map(Number);
+        if (terms && control) {
+          terms.control = control;
+          done(terms);
+        }
+      }
+      w.addEventListener('message', onMsg);
+      w.postMessage('terms fen=' + fen.split(':').slice(0, 3).join(':'));
+    });
+  }
+
+  R.evalTerms = function (variant, fen) {
+    if ((R.siteVariants[variant] || variant) !== 'frisian10' || !R.variantFiles.frisian10) {
+      return Promise.resolve(null);
+    }
+    var job = termsChain.then(function () { return termsOne(fen); });
+    termsChain = job.catch(function () {});
+    return job;
+  };
+
   function EngineWorker() {
     if (!blobUrl) blobUrl = URL.createObjectURL(new Blob([R.workerSource], { type: 'text/javascript' }));
     var self = this;

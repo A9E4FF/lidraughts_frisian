@@ -145,6 +145,8 @@ interface RunEngineLoader {
   preload?(variant: string, book?: boolean): void;
   // endgame databases (Frisian 8x8): the value of a FEN for the side to move
   probe?(variant: string, fen: string): Promise<{ result: 'win' | 'loss' | 'draw' | 'none'; dist?: number }>;
+  // pattern terms of Frisian 10 x 10 (engine/run/src/terms.cpp): null when the engine has no value
+  evalTerms?(variant: string, fen: string): Promise<{ total: number; pattern: number; material: number; wolf: number; promo: number; bias: number; control: number[] } | null>;
 }
 
 interface Window {
