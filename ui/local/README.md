@@ -40,6 +40,18 @@ Engine analysis: `public/vendor/run` (rún as WebAssembly, `engine/run/wasm`) is
 `window.RunEngine.createWorker()` instead of Scan's `vendor/scan/*.wasm.js` (all four variants; `engine/` is
 only loaded for the variant in use: 8x8 about 10 MB, 10x10 about 11 MB, 12x12 about 10 MB; Maleys needs no data).
 
+## Play against rún
+
+The side panel's "Play against rún" has the options of the first site's Play Engine tab: variant, colour,
+strength (rún's search depth, 4 to 16) and time per move (1 to 30 seconds). New game starts the page
+again with `?variant=&colour=&depth=&seconds=`. The game runs in the board's own practice mode; rún
+moves when it has reached the depth, or, when the time per move is up first, plays the best move it has
+found so far. `node ui/local/test/play.js` plays a game per variant, `node ui/local/test/play-time.js`
+checks the time cap.
+
+Not done: the opening book. rún uses its book only in a search that is not an analysis (`go` without
+`analyze`), the board's engine always asks for an analysis, and book data exists only for Frisian 10x10.
+
 ## Computer analysis of a game
 
 The side panel has lidraughts' own "Request a computer analysis" button (the form of the game page,
