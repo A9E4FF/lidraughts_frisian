@@ -116,6 +116,8 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/play.js
       - name: Play page time per move (depth 16, 1 second) from file://
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/play-time.js
+      - name: Play page shows a whole multi-capture by rún from file://
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/play-capture.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

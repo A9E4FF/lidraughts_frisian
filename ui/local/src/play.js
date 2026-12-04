@@ -163,18 +163,27 @@
     accept(res.d.node);
   }
 
-  // Applies a move (a node of anaMove's answer) to the game and tells the round page about it.
-  function accept(node) {
-    var sideNow = node.fen.charAt(0) === 'B' ? 'black' : 'white';
-    game.fen = node.fen;
-    game.turn = sideNow;
-    game.sans.push(node.san);
-    game.uci.push(node.uci);
-    game.result = null;
+  // A capture over several pieces is sent hop by hop, as the server's round does it: after each jump the
+  // captured pieces stay on the board as ghosts (fen 'G' pieces), the mover goes on from the landing square,
+  // and the last hop removes the ghosts. The round page moves the pieces of a message by its first and last
+  // square only, so one message for the whole capture would show only the first jump.
+  // Returns the hops (anaMove nodes, the last one is the move itself); [node] when it is one jump.
+  function hopsOf(prevFen, node) {
+    var sq = node.uci.match(/../g) || [];
+    if (sq.length <= 2) return [node];
+    var hops = [], fen = prevFen;
+    for (var i = 1; i < sq.length; i++) {
+      var res = R.anaMove({ variant: game.v.key, fen: fen, path: '', orig: sq[i - 1], dest: sq[i], fullCapture: true });
+      if (res.t !== 'node') return [node];
+      hops.push(res.d.node);
+      fen = res.d.node.fen;
+    }
+    return fen === node.fen ? hops : [node];
+  }
 
-    var sit = R.situation(game.v.key, node.fen);
-    var ended = sit.end ? outcome(sit) : null;
-    later('move', {
+  // The round page's 'move' message for a node: its dests are the next moves of the side to move.
+  function moveMessage(node, sit, ended) {
+    return {
       ply: node.ply,
       uci: node.uci,
       san: node.san,
@@ -187,7 +196,31 @@
       threefold: false,
       wDraw: false,
       bDraw: false
-    });
+    };
+  }
+
+  // Applies a move (a node of anaMove's answer) to the game and tells the round page about it.
+  function accept(node) {
+    var sideNow = node.fen.charAt(0) === 'B' ? 'black' : 'white';
+    var hops = hopsOf(game.fen, node);
+    game.fen = node.fen;
+    game.turn = sideNow;
+    game.sans.push(node.san);
+    game.uci.push(node.uci);
+    game.result = null;
+
+    var sit = R.situation(game.v.key, node.fen);
+    var ended = sit.end ? outcome(sit) : null;
+    for (var i = 0; i < hops.length - 1; i++) {
+      later('move', moveMessage(hops[i], R.situation(game.v.key, hops[i].fen), null));
+    }
+    later('move', moveMessage(node, sit, ended));
+    // The round's move message moves the board by its first two squares only, so after a capture over
+    // several pieces the board is set from the final position (its step), as the round does when the
+    // user jumps to that ply. Without this the board shows one jump until the user goes back and forth.
+    if (hops.length > 1) setTimeout(function() {
+      if (game && round) li.pubsub.emit('jump', node.ply);
+    }, 0);
     if (ended) finish(ended);
     else if (sideNow === game.engine) computerMove();
     else status(t('yourMove'));
@@ -444,7 +477,8 @@
     document.title = t('playAgainstRun') + ' • ' + v.name;
     $('main.round .round__side').append(panelHtml(variants, v, colour, depth, seconds));
 
-    var fen = v.initialFen;
+    // ?fen= starts from a position of the variant (checked by start.js); the game is played from there
+    var fen = (L.start.fen && L.start.variant.key === v.key) ? L.start.fen : v.initialFen;
     var data = roundData(v, fen, colour, depth);
     var engineColour = colour === 'white' ? 'black' : 'white';
 
