@@ -85,7 +85,7 @@ for (const page of pages) {
 }
 
 // css the pages load up front, plus the ones ui/analyse loads on demand (lidraughts.loadCssPath)
-const cssKeys = ['site', 'analyse.free', 'analyse.keyboard', 'nag-circle', 'editor'];
+const cssKeys = ['site', 'lobby', 'analyse.free', 'analyse.keyboard', 'nag-circle', 'editor'];
 
 fs.rmSync ? fs.rmSync(outDir, { recursive: true, force: true }) : fs.rmdirSync(outDir, { recursive: true });
 fs.mkdirSync(assets, { recursive: true });
@@ -114,7 +114,7 @@ const referenced = new Set();
 for (const key of cssKeys) for (const theme of themes) {
   const name = `${key}.${theme}.${cssMode}.css`, file = path.join(pub, 'css', name);
   if (!exists(file)) {
-    if (key === 'site' || key === 'analyse.free' || key === 'editor') fail(`missing public/css/${name}: run ./ui/build first`);
+    if (key === 'site' || key === 'lobby' || key === 'analyse.free' || key === 'editor') fail(`missing public/css/${name}: run ./ui/build first`);
     continue;
   }
   const css = fs.readFileSync(file, 'utf8');
@@ -215,8 +215,10 @@ for (const page of pages) {
   fs.writeFileSync(path.join(outDir, page.name), html);
 }
 
-// the homepage has no scripts of its own: a plain page with links to the other pages
-copy(path.join(__dirname, 'home.html'), path.join(outDir, 'home.html'));
+// the homepage has no scripts of its own: lidraughts' site and lobby CSS, and links to the other pages
+fs.writeFileSync(path.join(outDir, 'home.html'), fs.readFileSync(path.join(__dirname, 'home.html'), 'utf8')
+  .replace(/{{theme}}/g, 'light')
+  .replace(/{{cssMode}}/g, cssMode));
 // the local server: start-server.sh / run-local-site.bat run serve.js from the site folder (Node only, no build)
 for (const f of ['serve.js', 'start-server.sh', 'run-local-site.bat']) copy(path.join(__dirname, f), path.join(outDir, f));
 
