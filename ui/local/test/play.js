@@ -42,7 +42,8 @@ const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'whi
     await page.waitForSelector('main.analyse cg-board piece');
     await page.evaluate(() => { try { localStorage.removeItem('client-eval-enabled'); } catch (e) {} });
     await page.selectOption('.local-play select[name=colour]', human);
-    await page.selectOption('.local-play select[name=level]', 'easy');
+    await page.selectOption('.local-play select[name=depth]', '4');
+    await page.selectOption('.local-play select[name=seconds]', '2');
     await page.click('.local-play button.new-game');
     await page.waitForFunction(() => window.lidraughts.localAnalyse && window.lidraughts.localAnalyse.ctrl().practice, null, { timeout: 60000 });
 

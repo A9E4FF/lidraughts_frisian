@@ -1,0 +1,178 @@
+/*
+ * Post-game analysis of the local site (task "post-game analysis" in the local-site roadmap).
+ *
+ * The analysis board asks the server for computer analysis with socket.send('requestAnalysis').
+ * On the local site that message is answered here instead: rún (ui/ceval, the same engine as the
+ * live evaluation) looks at every position of the mainline in turn, and the board gets what the
+ * server would send: a centipawn evaluation per node (node.eval, white's point of view) and an
+ * analysis summary per colour (average centipawn loss and inaccuracy, mistake and blunder counts,
+ * as in ui/analyse/src/interfaces.ts). The board's own chart and move annotations then show them.
+ *
+ * Plain ES5, loaded before local.js. Exposes window.lidraughts.localGameAnalysis(ctrl).
+ *
+ * Thresholds for inaccuracy, mistake and blunder are winning-chance losses of 10, 20 and 30 points
+ * (the same win% bands lidraughts uses), taken from ceval's winningChances.povDiff.
+ */
+(function() {
+  'use strict';
+
+  var li = window.lidraughts;
+  var DEPTH = 6;               // rún search depth for each position
+  var WAIT_MS = 60000;         // give up on a position after this long
+  var POLL_MS = 150;
+  var running = false;
+
+  // cp of an evaluation from white's point of view; mates and wins count as a large score
+  function cpOf(ev) {
+    if (!ev) return 0;
+    if (typeof ev.cp === 'number') return ev.cp;
+    if (typeof ev.win === 'number') return ev.win > 0 ? 1000 : -1000;
+    return 0;
+  }
+
+  // loss of the mover in winning chances, on the scale where 1 is 100 win points (same curve as
+  // ceval's winningChances.ts: 2 / (1 + exp(-0.004 cp)) - 1, halved to a win% fraction)
+  function winLoss(color, before, after) {
+    var wc = function(cp) { return 2 / (1 + Math.exp(-0.004 * cp)) - 1; };
+    var pov = color === 'white' ? 1 : -1;
+    var diff = (wc(cpOf(after)) - wc(cpOf(before))) * pov / 2;
+    return Math.max(0, -diff);
+  }
+
+  function emptySide() {
+    return { acpl: 0, inaccuracy: 0, mistake: 0, blunder: 0, moves: 0, cplSum: 0 };
+  }
+
+  function finishSide(s) {
+    return {
+      acpl: s.moves ? Math.round(s.cplSum / s.moves) : 0,
+      inaccuracy: s.inaccuracy,
+      mistake: s.mistake,
+      blunder: s.blunder
+    };
+  }
+
+  // the mainline nodes from the root to the last ply, with the ply each one sits at
+  function mainlinePlies(ctrl) {
+    var out = [];
+    var last = ctrl.tree.lastPly();
+    for (var p = ctrl.tree.root.ply; p <= last; p++) out.push(p);
+    return out;
+  }
+
+  // waits until the position on the board has an evaluation at DEPTH (or WAIT_MS passes)
+  function evalPosition(ctrl) {
+    return new Promise(function(resolve) {
+      var started = Date.now();
+      (function poll() {
+        var node = ctrl.node;
+        var ev = node && node.ceval;
+        if (ev && ev.depth >= DEPTH) return resolve(ev);
+        if (Date.now() - started > WAIT_MS) return resolve(ev || null);
+        setTimeout(poll, POLL_MS);
+      })();
+    });
+  }
+
+  function run(ctrl, redraw) {
+    if (running) return Promise.resolve(false);
+    running = true;
+    var origPath = ctrl.path;
+    var plies = mainlinePlies(ctrl);
+    var nodes = {};      // ply -> node
+    var evals = {};      // ply -> eval
+
+    if (!ctrl.ceval.enabled()) ctrl.toggleCeval();
+
+    // one position after another: jump to it, wait for rún's evaluation, store it on the node
+    var chain = Promise.resolve();
+    plies.forEach(function(ply) {
+      chain = chain.then(function() {
+        ctrl.userJump(ctrl.mainlinePathToPly(ply));
+        return evalPosition(ctrl).then(function(ev) {
+          if (ev) {
+            evals[ply] = { cp: cpOf(ev), depth: ev.depth };
+            nodes[ply] = ctrl.node;
+            ctrl.node.eval = evals[ply];
+          }
+        });
+      });
+    });
+
+    return chain.then(function() {
+      // summary per colour; ply 1 is white's first move, and a move's colour is the colour of the node
+      var sides = { white: emptySide(), black: emptySide() };
+      for (var i = 1; i < plies.length; i++) {
+        var before = evals[plies[i - 1]], after = evals[plies[i]];
+        if (!before || !after) continue;
+        var node = nodes[plies[i]];
+        var color = node.ply % 2 === 1 ? 'white' : 'black'; // the mover of a node is the side that moved into it
+        var cpl = Math.max(0, (color === 'white' ? cpOf(before) - cpOf(after) : cpOf(after) - cpOf(before)));
+        var loss = winLoss(color, before, after);
+        var s = sides[color];
+        s.moves++;
+        s.cplSum += cpl;
+        if (loss >= 0.3) s.blunder++;
+        else if (loss >= 0.2) s.mistake++;
+        else if (loss >= 0.1) s.inaccuracy++;
+      }
+      ctrl.data.analysis = {
+        id: 'local',
+        white: finishSide(sides.white),
+        black: finishSide(sides.black),
+        partial: false
+      };
+      // the chart's division lines read game.division (empty: no opening or endgame marks on the local site)
+      if (!ctrl.data.game.division) ctrl.data.game.division = {};
+      li.pubsub.emit('analysis.server.progress', { game: ctrl.data.game, analysis: ctrl.data.analysis, treeParts: plies.map(function(p) { return nodes[p]; }).filter(Boolean) });
+      ctrl.userJump(origPath);
+      if (redraw) redraw();
+      running = false;
+      return true;
+    }).catch(function(err) {
+      running = false;
+      console.log('Local game analysis stopped: ' + (err && err.message ? err.message : err));
+      return false;
+    });
+  }
+
+  li.localGameAnalysis = function(ctrl, redraw) {
+    return run(ctrl, redraw);
+  };
+
+  // The request control and chart are lidraughts' own: the "Request a computer analysis" form of the game page
+  // (form.future-game-analysis, app/views/analyse/replay.scala) and its advantage chart (chart/acpl.js with
+  // Highcharts, loaded from assets/ as on the server). The side panel here holds both; the server's
+  // underboard (serverSideUnderboard.ts) is not used, because it replaces the board's FEN and PDN boxes.
+  li.localGameAnalysisPanel = {
+    mount: function(side, analyse) {
+      var $ = window.jQuery;
+      var $box = $('<section class="local-analysis">' +
+        '<form class="future-game-analysis">' +
+          '<button type="submit" class="button text"><span class="is3 text" data-icon="\ue004">Request a computer analysis</span></button>' +
+        '</form>' +
+        '<div id="acpl-chart"></div>' +
+      '</section>');
+      side.append($box);
+      $box.find('form').on('submit', function() {
+        var $btn = $box.find('button').prop('disabled', true);
+        run(analyse.ctrl(), analyse.redraw).then(function(ok) {
+          $btn.prop('disabled', false);
+          if (ok) drawChart(analyse);
+        });
+        return false;
+      });
+    }
+  };
+
+  // lidraughts' advantage chart, as the game page draws it
+  function drawChart(analyse) {
+    var $ = window.jQuery, ctrl = analyse.ctrl();
+    li.loadScript('javascripts/chart/acpl.js').then(function() {
+      var el = document.getElementById('acpl-chart');
+      if (li.advantageChart.update && el && window.Highcharts && $(el).highcharts()) li.advantageChart.update(ctrl.getChartData());
+      else li.advantageChart(ctrl.getChartData(), ctrl.trans, el);
+    });
+  }
+
+})();
