@@ -82,7 +82,8 @@ const fail = (msgs, m) => msgs.push(m);
       await page.mouse.click(a.x, a.y);
       await page.waitForTimeout(150);
       await page.mouse.click(b.x, b.y);
-      await page.waitForTimeout(250);
+      // the round takes the click after a moment, more on a loaded runner: wait for the move, up to 3 s
+      await page.waitForFunction(n => window.lidraughtsLocalPlay.game().sans.length > n, s.sans.length, { timeout: 3000 }).catch(() => {});
       const after = await state();
       // rún may answer before the click's 250 ms are over: the human's move is the first new one
       if (after.sans.length < s.sans.length + 1 || !/^\d+[-x]/.test(after.sans[s.sans.length] || '')) {
