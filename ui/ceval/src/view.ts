@@ -68,6 +68,111 @@ function endgameInfo(instance: CevalCtrl, fen: string): VNode | undefined {
   return text ? h('span.egdb', text) : undefined;
 }
 
+// local site, Frisian 10 x 10 (rún's pattern terms, engine/run/src/terms.cpp, RunEngine.evalTerms): a heatmap of which
+// side the pattern terms favour on each square, and the sum of the pattern terms. A "Patterns" link under the engine
+// lines turns both on and off; the terms of a position are fetched once, then the board is redrawn.
+interface PatternInfo {
+  total: number;
+  pattern: number;   // the summed-vector term: window tables and king table
+  material: number;
+  wolf: number;      // king restriction
+  promo: number;     // men one or two steps from promotion
+  bias: number;
+  control: number[]; // the 50 dark squares in dense order, White's point of view, in men
+}
+const patternCache: { [fen: string]: PatternInfo | null | undefined } = {}; // null when the engine has no value
+const HEATMAP_ID = 'pattern-heatmap';
+
+function patternsSupported(instance: CevalCtrl): boolean {
+  return !!window.RunEngine && !!window.RunEngine.evalTerms && instance.variant.key === 'frisian';
+}
+
+function patternsOn(): boolean {
+  return window.lidraughts.storage.makeBoolean('frisian.patterns').get();
+}
+
+function patternInfo(instance: CevalCtrl, fen: string): PatternInfo | null | undefined {
+  if (!(fen in patternCache)) {
+    patternCache[fen] = undefined;
+    window.RunEngine!.evalTerms!('frisian', fen).then((r: PatternInfo | null) => {
+      patternCache[fen] = r;
+      instance.redraw();
+    });
+  }
+  return patternCache[fen];
+}
+
+// dense square d (0..49, row by row from the top; square 1 is b10): board row from the top, column from the left
+function denseSquare(d: number): { col: number; row: number; name: string } {
+  const row = Math.floor(d / 5), rank = 10 - row;
+  const cols = rank % 2 === 0 ? [1, 3, 5, 7, 9] : [0, 2, 4, 6, 8];
+  const col = cols[d % 5];
+  return { col, row, name: 'abcdefghij'.charAt(col) + rank };
+}
+
+// the heatmap is drawn over the analysis board (cg-wrap, White at the bottom unless the board is turned round)
+function paintHeatmap(ctrl: ParentCtrl, info: PatternInfo | null | undefined): void {
+  const wrap = document.querySelector('.analyse__board.main-board .cg-wrap') as HTMLElement | null;
+  if (!wrap) return;
+  let el = wrap.querySelector('#' + HEATMAP_ID) as HTMLElement | null;
+  if (!info) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = HEATMAP_ID;
+    el.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:3;';
+    wrap.appendChild(el);
+  }
+  const flip = ctrl.getOrientation() === 'black';
+  el.innerHTML = info.control.map((v, d) => {
+    const sq = denseSquare(d);
+    const x = flip ? 9 - sq.col : sq.col, y = flip ? 9 - sq.row : sq.row;
+    const alpha = Math.min(0.6, Math.abs(v) * 0.25).toFixed(2);
+    const colour = v >= 0 ? `rgba(30,120,255,${alpha})` : `rgba(230,60,40,${alpha})`;
+    return `<i title="${sq.name}: ${(v > 0 ? '+' : '') + v.toFixed(2)}" style="position:absolute;left:${x * 10}%;top:${y * 10}%;width:10%;height:10%;background:${colour}"></i>`;
+  }).join('');
+}
+
+function patternToggle(instance: CevalCtrl): VNode | undefined {
+  if (!patternsSupported(instance) || !instance.enabled()) return;
+  const on = patternsOn();
+  return h('a.show-patterns', {
+    class: { active: on },
+    attrs: { title: 'Pattern heatmap and terms (rún)' },
+    hook: {
+      insert: vnode => (vnode.elm as HTMLElement).addEventListener('click', () => {
+        window.lidraughts.storage.makeBoolean('frisian.patterns').set(!on);
+        instance.redraw();
+      })
+    }
+  }, 'Patterns');
+}
+
+// the heatmap and the summed terms of the current position (renderCeval draws them; nothing if off)
+function patternPanel(instance: CevalCtrl, ctrl: ParentCtrl): VNode | undefined {
+  if (!patternsSupported(instance) || !instance.enabled() || !patternsOn()) {
+    paintHeatmap(ctrl, null);
+    return;
+  }
+  const info = patternInfo(instance, ctrl.getNode().fen);
+  paintHeatmap(ctrl, info);
+  if (!info) return undefined;
+  const row = (name: string, v: number) => h('tr', [h('th', name), h('td', (v > 0 ? '+' : '') + v.toFixed(2))]);
+  return h('div.pattern-terms', [
+    h('table.slist', [
+      row('Pattern terms (sum)', info.pattern),
+      row('Material', info.material),
+      row('King restriction', info.wolf),
+      row('Men near promotion', info.promo),
+      row('Bias', info.bias),
+      row('Total', info.total)
+    ]),
+    h('small', 'In men, from White\'s point of view. Blue squares favour White, red squares Black.')
+  ]);
+}
+
 function threatButton(ctrl: ParentCtrl): VNode | null {
   if (ctrl.disableThreatMode && ctrl.disableThreatMode()) return null;
   const node = ctrl.getNode();
@@ -217,6 +322,8 @@ export function renderCeval(ctrl: ParentCtrl): VNode | undefined {
     progressBar,
     ...body,
     threatButton(ctrl),
+    patternToggle(instance),
+    patternPanel(instance, ctrl),
     switchButton
   ]);
 }

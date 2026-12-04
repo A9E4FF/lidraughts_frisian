@@ -7,7 +7,7 @@ EXE = scan
 
 OBJS = bb_stub.o bit.o blockade.o book.o common.o dxp.o eval.o mobility.o nnet8.o nnet10.o nnet12.o \
        fen.o game.o gen.o gen_malays.o hash.o hub.o libmy.o list.o main.o move.o pos.o \
-       score.o search.o socket.o sort.o thread.o tt.o util.o var.o
+       score.o search.o socket.o sort.o terms.o thread.o tt.o util.o var.o
 
 all: $(EXE)
 
