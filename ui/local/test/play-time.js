@@ -48,6 +48,8 @@ function centre(box, n, size) {
       const m = legal[Math.floor(Math.random() * legal.length)];
       return { orig: m.orig, dest: m.dest };
     });
+    // the board ignores a click while rún's move is still animating: wait until no piece moves
+    await page.waitForFunction(() => !document.querySelector('cg-board piece.anim'), null, { timeout: 5000 }).catch(() => {});
     const a = centre(box, move.orig, 10), b = centre(box, move.dest, 10);
     await page.mouse.click(a.x, a.y);
     await page.waitForTimeout(150);
