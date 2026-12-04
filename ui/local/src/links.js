@@ -162,7 +162,8 @@
     var input = $('<input type="file" class="local-open" accept=".pdn,.txt,text/plain">');
     var label = $('<label class="button button-empty text">').attr('data-icon', 'G').text(t('openPdnFile')).append(input);
     var download = $('<a class="button button-empty text local-download">').attr('data-icon', 'x').text(t('downloadPdn'));
-    $(side).append($('<div class="local-tools">').append(label, download));
+    var play = $('<a class="button button-empty text">').attr('href', 'play.html?variant=' + currentVariant()).text(t('playAgainstRun'));
+    $(side).append($('<div class="local-tools">').append(label, download, play));
   }
 
   document.addEventListener('change', function(e) {

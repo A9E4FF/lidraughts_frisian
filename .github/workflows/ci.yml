@@ -81,7 +81,7 @@ jobs:
           ./ui/build dev
 
   local-site:
-    name: Local site (analysis board from file://)
+    name: Local site (analysis board and play page from file://)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -112,6 +112,10 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/editor-pdn.js
       - name: Computer analysis of a game (request button, evaluations, chart) from file://
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/analysis.js
+      - name: Play against rún on the round page for all four variants (moves, resign, analysis board)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/play.js
+      - name: Play page time per move (depth 16, 1 second) from file://
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/play-time.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

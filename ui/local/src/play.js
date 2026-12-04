@@ -1,38 +1,63 @@
 /*
- * Play mode of the local site (task L4): play a whole game against rún from the analysis board.
+ * The play page of the local site (task L4): a game against rún on lidraughts' own round page.
  *
- * Plain ES5, loaded before local.js. The game runs in the board's own "practice with computer" mode
- * (ui/analyse/src/practice): the computer answers with the engine's evaluation (ceval, rún through
- * window.RunEngine), and the board's practice box shows the result. This file only:
- *  - adds the start panel (variant, colour, strength, time per move, New game) to the side,
- *  - sets the search depth (strength) in place of practice mode's depths, and plays rún's best move so far
- *    when the time per move is up (rún searches by depth, so the time limit is kept here),
- *  - plays a random first move when the engine moves first, so that games do not all open alike,
- *  - stops the engine when the game is over.
- * The board's own markup and styles are used; no UI is rebuilt.
+ * The server's round page (app/views/round/player.scala) boots LidraughtsRound with the game data, the
+ * translations and a socket. Here the same bundle (lidraughts.round.js) gets:
+ *  - a game of the same shape as the server's round JSON (RoundData): a synthetic game at the variant's
+ *    start position, the player's colour, and rún as the opponent (opponent.ai),
+ *  - a socket that answers the round's messages like the server does: a 'move' from the player is checked
+ *    with DraughtsRules (anaMove) and answered with the 'move' message the server pushes back; rún's move
+ *    comes from its own search (RunEngine, the Scan/Hub protocol); a 'resign' ends the game with 'endData'.
+ *
+ * Rules of the game (rules module, DraughtsRules.situation): no legal move ends the game with the other side
+ * as winner; the site's own draws (the king-move rules of Frisian) end it as a draw. Repetition is not a draw.
+ *
+ * The side panel (New game: variant, colour, strength, time per move) and the link to the analysis board
+ * after the game are added here; everything else is the round page's own markup and behaviour.
+ * Plain ES5 with no modules: it must run from file://.
  */
 (function() {
   'use strict';
 
-  var li = window.lidraughts, R = window.DraughtsRules, $ = window.jQuery;
+  var li = window.lidraughts, R = window.DraughtsRules, $ = window.jQuery, L = window.lidraughtsLocal;
+  var t = function(key, args) { return L.t(key, args); };
 
-  // Strength is the search depth of rún (as on the gh-pages Play Engine tab: "Strength (search depth)"),
-  // and the time per move caps the search, so a high depth never keeps the player waiting for long.
-  var DEPTHS = [4, 6, 8, 10, 12, 16]; // the board's engine stops at depth 16
+  // Strength is rún's search depth (as on the gh-pages Play Engine tab); the time per move caps the search,
+  // so that a high depth does not keep the player waiting for long.
+  var DEPTHS = [4, 6, 8, 10, 12, 16];
   var SECONDS = [1, 2, 5, 10, 30];
   var DEFAULT_DEPTH = 6, DEFAULT_SECONDS = 5;
 
-  var game = null;     // the game being played: { ctrl, variant, human, depth }
+  // rún's name in the Scan protocol: the variant keys that RunEngine knows (window.RunEngine.siteVariants)
+  var RUN_VARIANTS = { frisian8: 'frisian8', frisian: 'frisian10', frisian12: 'frisian12', maleys: 'maleys10' };
 
-  // settings of the game: the page URL (?variant=&colour=&depth=&seconds=), set by New game
-  function urlParam(name) {
+  // Pref.default of the round page, with field numbers (coordSystem 0) as the analysis board uses
+  var PREF = {
+    animationDuration: 300, blindfold: false, clockBar: false, clockSound: false, clockTenths: 0,
+    confirmResign: true, coords: 2, coordSystem: 0, destination: true, enablePremove: false,
+    highlight: true, is3d: false, keyboardMove: false, moveEvent: 2, replay: 2, draughtsResult: true,
+    showCaptured: true, showKingMoves: true, submitMove: false, resizeHandle: 1
+  };
+
+  var STATUS_STARTED = { id: 20, name: 'started' };
+  var STATUS_MATE = { id: 30, name: 'mate' };
+  var STATUS_RESIGN = { id: 31, name: 'resign' };
+  var STATUS_DRAW = { id: 34, name: 'draw' };
+
+  var game = null;     // the game in progress (see start())
+  var engine = null;   // rún's search (see Engine)
+  var round = null;    // the round page's API (LidraughtsRound.app)
+
+  // ----- settings: the page address, set by New game (?variant=&colour=&depth=&seconds=) -----
+
+  function param(name) {
     var m = new RegExp('[?&]' + name + '=([a-z0-9]+)').exec(location.search);
     return m ? m[1] : null;
   }
 
-  function variantByKey(key) {
-    var vs = R.variants().filter(function(v) { return v.key === key; });
-    return vs[0];
+  function pick(value, choices, fallback) {
+    var n = parseInt(value, 10);
+    return choices.indexOf(n) >= 0 ? n : fallback;
   }
 
   function esc(s) {
@@ -41,43 +66,310 @@
     });
   }
 
-  // ----- panel -----
-
-  function panelHtml(variants, current) {
-    var vopts = variants.map(function(v) {
-      return '<option value="' + esc(v.key) + '"' + (v.key === current.key ? ' selected' : '') + '>' + esc(v.name) + '</option>';
-    }).join('');
-    var dopts = DEPTHS.map(function(d) {
-      return '<option value="' + d + '"' + (d === DEFAULT_DEPTH ? ' selected' : '') + '>Depth ' + d + '</option>';
-    }).join('');
-    var sopts = SECONDS.map(function(n) {
-      return '<option value="' + n + '"' + (n === DEFAULT_SECONDS ? ' selected' : '') + '>' + n + (n === 1 ? ' second' : ' seconds') + '</option>';
-    }).join('');
-    return '<section class="local-play practice-box sub-box">' +
-      '<div class="title">Play against rún</div>' +
-      '<div class="local-play__form">' +
-      '<label>Variant <select name="variant">' + vopts + '</select></label> ' +
-      '<label>Colour <select name="colour">' +
-        '<option value="white">White</option><option value="black">Black</option><option value="random">Random</option>' +
-      '</select></label> ' +
-      '<label>Strength <select name="depth">' + dopts + '</select></label> ' +
-      '<label>Time per move <select name="seconds">' + sopts + '</select></label> ' +
-      '<button type="button" class="button new-game">New game</button>' +
-      '</div>' +
-      '<div class="local-play__status"></div>' +
-      '</section>';
+  function variantByKey(variants, key) {
+    for (var i = 0; i < variants.length; i++) if (variants[i].key === key) return variants[i];
+    return null;
   }
 
-  function mount(side, variants, current) {
-    side.find('.local-play').remove();
-    side.append(panelHtml(variants, current));
+  // ----- the game's data in the shape of the round page's JSON (RoundData) -----
+
+  function roundData(v, fen, human, depth) {
+    var engineColour = human === 'white' ? 'black' : 'white';
+    var toMove = fen.charAt(0) === 'B' ? 'black' : 'white';
+    var data = {
+      game: {
+        id: 'local',
+        variant: { key: v.key, name: v.name, short: v.short, board: v.board, gameType: v.pdnGameType },
+        initialFen: fen,
+        fen: fen,
+        player: toMove,
+        turns: R.ply(v.key, fen),
+        status: STATUS_STARTED,
+        source: 'ai',
+        rated: false,
+        startedAtTurn: 0
+      },
+      player: { color: human, spectator: false, version: 0, onGame: true, name: t('you') },
+      opponent: { color: engineColour, ai: depth, onGame: true },
+      steps: [{ ply: R.ply(v.key, fen), fen: fen, san: '', uci: '' }],
+      pref: PREF,
+      url: { socket: '', round: '' },
+      correspondence: undefined,
+      possibleMoves: undefined
+    };
+    if (toMove === human) {
+      var sit = R.situation(v.key, fen);
+      data.possibleMoves = roundDests(sit);
+      data.captureLength = captureLength(sit) || undefined;
+    }
+    return data;
   }
+
+  // The round page's dests (JsonView.possibleMoves): for each piece its square and the squares it can
+  // reach, all as two-digit field numbers ("2117 2217 2218" = 21 to 17, 22 to 17 and 18). The rules'
+  // anaDests answer uses one-letter squares, so the moves come from the rules' situation instead.
+  function roundDests(sit) {
+    var by = {}, order = [];
+    sit.moves.forEach(function(m) {
+      var from = pad2(m.orig), to = pad2(m.dest);
+      if (!by[from]) { by[from] = []; order.push(from); }
+      if (by[from].indexOf(to) < 0) by[from].push(to);
+    });
+    return order.map(function(from) { return from + by[from].join(''); }).join(' ');
+  }
+
+  // the longest capture of the position, as the round page shows it (captLen); 0 when nothing is taken
+  function captureLength(sit) {
+    var n = 0;
+    sit.moves.forEach(function(m) { if (m.taken && m.taken.length > n) n = m.taken.length; });
+    return n;
+  }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  // ----- the socket: what the server does for the round page -----
+
+  // The round page sends its messages through opts.socketSend, and gets the server's answers through
+  // round.socketReceive. Answers are sent after the call that caused them, as the server's are.
+  function later(type, data) {
+    setTimeout(function() {
+      if (round && game) round.socketReceive(type, data);
+    }, 0);
+  }
+
+  function socketSend(type, d) {
+    if (!game) return;
+    if (type === 'move') humanMove(d && d.u);
+    else if (type === 'resign') {
+      if (game.over) return;
+      finish({ winner: game.engine, status: STATUS_RESIGN });
+    }
+    // rep, flag, moretime, berserk, takeback and draw offers: nothing to answer on the local site
+  }
+
+  function humanMove(u) {
+    if (!game || game.over || game.turn !== game.human || !u) return;
+    var res = R.anaMove({
+      variant: game.v.key,
+      fen: game.fen,
+      path: '',
+      orig: u.slice(0, 2),
+      dest: u.slice(2, 4)
+    });
+    if (res.t !== 'node') {
+      status(t('illegalMove', { error: String(res.d && res.d.error || res.d) }));
+      return;
+    }
+    accept(res.d.node);
+  }
+
+  // Applies a move (a node of anaMove's answer) to the game and tells the round page about it.
+  function accept(node) {
+    var sideNow = node.fen.charAt(0) === 'B' ? 'black' : 'white';
+    game.fen = node.fen;
+    game.turn = sideNow;
+    game.sans.push(node.san);
+    game.uci.push(node.uci);
+    game.result = null;
+
+    var sit = R.situation(game.v.key, node.fen);
+    var ended = sit.end ? outcome(sit) : null;
+    later('move', {
+      ply: node.ply,
+      uci: node.uci,
+      san: node.san,
+      fen: node.fen,
+      dests: ended ? '' : roundDests(sit),
+      captLen: captureLength(sit),
+      status: ended ? ended.status : STATUS_STARTED,
+      winner: ended ? ended.winner : undefined,
+      check: false,
+      threefold: false,
+      wDraw: false,
+      bDraw: false
+    });
+    if (ended) finish(ended);
+    else if (sideNow === game.engine) computerMove();
+    else status(t('yourMove'));
+  }
+
+  // The result of a position where the side to move has no move, or the site's own draw rule applies.
+  function outcome(sit) {
+    if (sit.winner) return { winner: sit.winner, status: STATUS_MATE };
+    return { winner: undefined, status: STATUS_DRAW };
+  }
+
+  function finish(ended) {
+    game.over = true;
+    game.result = ended.winner ? (ended.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2';
+    engine && engine.stop();
+    later('endData', { winner: ended.winner, status: ended.status, boosted: false });
+    status(t('gameOver'));
+    showAfterGame();
+  }
+
+  // ----- rún's move -----
+
+  function computerMove() {
+    if (!game || game.over) return;
+    status(t('thinking', { depth: game.depth }));
+    engine.search(game.fen, game.depth, game.seconds, function(move) {
+      if (!game || game.over) return;
+      var m = move && legalMove(game.fen, move);
+      if (!m) return status(t('engineFailed'));
+      playLegal(m);
+    }, function(depth) {
+      if (game && !game.over) status(t('thinkingDepth', { depth: depth, max: game.depth }));
+    });
+  }
+
+  // rún's move in the Scan notation: "32-28" for a step, "28x19x23" for a capture from 28 to 23 over 19
+  // (the squares after the first are the captured pieces, see engine/run/protocol.txt). The move is the one of
+  // the rules' list with the same from and to square and the same captured pieces, which gives its uci.
+  function legalMove(fen, move) {
+    var parts = move.split(/[-x]/).map(function(n) { return parseInt(n, 10); });
+    var captured = parts.slice(2).sort(function(a, b) { return a - b; });
+    var moves = R.situation(game.v.key, fen).moves;
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i], taken = (m.taken || []).slice().sort(function(a, b) { return a - b; });
+      if (m.orig === parts[0] && m.dest === parts[1] && taken.join(',') === captured.join(',')) return m;
+    }
+    return null;
+  }
+
+  // plays a legal move (an entry of the rules' situation) and answers it on the round page
+  function playLegal(m) {
+    var res = R.anaMove({
+      variant: game.v.key,
+      fen: game.fen,
+      path: '',
+      orig: String(m.orig),
+      dest: String(m.dest),
+      uci: m.uci,
+      fullCapture: m.uci.length > 4
+    });
+    if (res.t !== 'node') return status(t('engineFailed'));
+    accept(res.d.node);
+    return true;
+  }
+
+  // Opening: when rún has the first move, a random legal move, so that games do not all open alike.
+  function randomOpening() {
+    var moves = R.situation(game.v.key, game.fen).moves;
+    if (!moves || !moves.length) return false;
+    return playLegal(moves[Math.floor(Math.random() * moves.length)]);
+  }
+
+  // ----- rún: the Scan/Hub protocol over RunEngine.createWorker() (see engine/run/protocol.txt) -----
+
+  function scanFen(fen, size) {
+    var pieces = [], parts = fen.split(':'), out = fen.charAt(0);
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].length < 2) continue;
+      var color = parts[i].charAt(0);
+      if (color !== 'W' && color !== 'B') continue;
+      var list = parts[i].slice(1).split(',');
+      for (var k = 0; k < list.length; k++) {
+        var p = list[k].charAt(0);
+        if (p === 'K') pieces[parseInt(list[k].slice(1), 10) - 1] = color;
+        else if (p !== 'G' && p !== 'P') pieces[parseInt(list[k], 10) - 1] = color.toLowerCase();
+      }
+    }
+    for (var s = 0; s < size; s++) out += pieces[s] !== undefined ? pieces[s] : 'e';
+    return out;
+  }
+
+  function Engine(v) {
+    // squares of the board: a half of width times height (8x8 has 32, 10x10 50, 12x12 72)
+    this.size = [].concat(v.board.size).reduce(function(a, b) { return a * b; }, 1) / 2;
+    this.worker = window.RunEngine.createWorker();
+    this.done = null;
+    this.onInfo = null;
+    this.limit = 0;
+    var self = this;
+    this.worker.addEventListener('message', function(e) { self.received(String(e.data)); }, true);
+    this.send('hub');
+    this.send('set-param name=variant value=' + RUN_VARIANTS[v.key]);
+    this.send('init');
+  }
+
+  Engine.prototype.send = function(cmd) {
+    this.worker.postMessage(cmd);
+  };
+
+  Engine.prototype.received = function(line) {
+    var info = /^info depth=(\d+)/.exec(line);
+    if (info && this.onInfo) this.onInfo(parseInt(info[1], 10));
+    var done = /^done move=(\S+)/.exec(line);
+    if (done && this.done) {
+      var cb = this.done;
+      this.done = null;
+      clearTimeout(this.limit);
+      cb(done[1], this.depthSeen);
+    }
+  };
+
+  // one search: the engine's move is passed to done once rún has searched to the depth or the time is up
+  Engine.prototype.search = function(fen, depth, seconds, done, info) {
+    var self = this;
+    this.done = done;
+    this.depthSeen = 0;
+    this.onInfo = function(d) { self.depthSeen = d; if (info) info(d); };
+    this.send('pos pos=' + scanFen(fen, this.size));
+    this.send('level depth=' + depth);
+    this.send('level move-time=' + seconds);
+    this.send('go think');
+    // rún stops by its own time limit; this is the safety net if it does not
+    this.limit = setTimeout(function() {
+      if (self.done === done) self.send('stop');
+    }, seconds * 1000 + 3000);
+  };
+
+  Engine.prototype.stop = function() {
+    if (this.done) this.send('stop');
+    this.done = null;
+    clearTimeout(this.limit);
+  };
+
+  Engine.prototype.destroy = function() {
+    this.stop();
+    this.worker.terminate();
+  };
+
+  // ----- the page -----
 
   function status(text) {
     $('.local-play__status').text(text || '');
   }
 
-  // Delegated, so that it works for the panel of every board the page builds.
+  function panelHtml(variants, v, colour, depth, seconds) {
+    var vopts = variants.map(function(x) {
+      return '<option value="' + esc(x.key) + '"' + (x.key === v.key ? ' selected' : '') + '>' + esc(x.name) + '</option>';
+    }).join('');
+    var copts = [['white', t('white')], ['black', t('black')], ['random', t('random')]].map(function(c) {
+      return '<option value="' + c[0] + '"' + (c[0] === colour ? ' selected' : '') + '>' + c[1] + '</option>';
+    }).join('');
+    var dopts = DEPTHS.map(function(d) {
+      return '<option value="' + d + '"' + (d === depth ? ' selected' : '') + '>' + t('depth', { depth: d }) + '</option>';
+    }).join('');
+    var sopts = SECONDS.map(function(n) {
+      return '<option value="' + n + '"' + (n === seconds ? ' selected' : '') + '>' + t('seconds', { n: n }) + '</option>';
+    }).join('');
+    return '<section class="box box-pad local-play">' +
+      '<div class="title">' + t('playAgainstRun') + '</div>' +
+      '<div class="local-play__form">' +
+      '<label>' + t('variant') + ' <select name="variant">' + vopts + '</select></label>' +
+      '<label>' + t('colour') + ' <select name="colour">' + copts + '</select></label>' +
+      '<label>' + t('strength') + ' <select name="depth">' + dopts + '</select></label>' +
+      '<label>' + t('timePerMove') + ' <select name="seconds">' + sopts + '</select></label>' +
+      '<button type="button" class="button new-game">' + t('newGame') + '</button>' +
+      '</div>' +
+      '<div class="local-play__status"></div>' +
+      '<div class="local-play__after"></div>' +
+      '</section>';
+  }
+
+  // New game reloads the page with the new settings: the round page cannot be started again in place
   $(document).on('click', '.local-play button.new-game', function() {
     var $p = $(this).closest('.local-play'),
       key = $p.find('select[name=variant]').val(),
@@ -85,107 +377,112 @@
       depth = $p.find('select[name=depth]').val(),
       seconds = $p.find('select[name=seconds]').val();
     if (colour === 'random') colour = Math.random() < 0.5 ? 'white' : 'black';
-    // New game starts the page again with the new settings: the board's layout hacks cannot be
-    // restarted in place (ui/analyse/src/gridHacks.ts keeps references to the old board)
-    window.location.search = '?variant=' + encodeURIComponent(key) + '&colour=' + colour + '&depth=' + depth + '&seconds=' + seconds;
+    location.search = '?variant=' + encodeURIComponent(key) + '&colour=' + colour + '&depth=' + depth + '&seconds=' + seconds;
   });
 
-  // ----- game -----
-
-  // Every legal first move of the variant (no captures are possible in the start position).
-  // Found by asking the rules module, so no move list is hard-coded.
-  function legalFirstMoves(v) {
-    var size = [].concat(v.board.size), n = size[0] * size[1] / 2, out = [], o, d; // squares: 8x8 has 32, 10x10 50, 12x12 72
-    for (o = 1; o <= n; o++) {
-      for (d = 1; d <= n; d++) {
-        if (o === d) continue;
-        try {
-          var a = R.anaMove({ variant: v.key, fen: v.initialFen, path: '', orig: String(o), dest: String(d) });
-          if (a && a.t === 'node') out.push(o + '-' + d);
-        } catch (e) { /* not a legal move shape */ }
-      }
+  // Links of the round page: the analysis board opens the game as a PDN (analysis board: #pdn=); the other
+  // server links have no place on the local site and are left alone.
+  document.addEventListener('click', function(e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (href.indexOf('/local') === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      openAnalysis();
     }
-    return out;
+  }, true);
+
+  // After a game the analysis board is the next step: the game as a PDN, opened at its last move, where
+  // "Request a computer analysis" gives rún's evaluation of every position.
+  function showAfterGame() {
+    var box = $('.local-play__after');
+    if (!box.length) return;
+    box.empty().append(
+      $('<a class="button button-empty text local-analysis">').attr('href', '#').attr('data-icon', 'A')
+        .text(t('analysisBoard')).on('click', function(e) { e.preventDefault(); openAnalysis(); })
+    );
   }
 
-  function stopGame() {
-    if (game && game.ctrl) {
-      try { game.ctrl.ceval.stop(); } catch (e) { /* engine not started */ }
-      game.ctrl.practice = undefined;
+  function pdnText() {
+    var g = game, moves = '', i;
+    for (i = 0; i < g.sans.length; i++) {
+      if (i % 2 === 0) moves += (i / 2 + 1) + '. ';
+      moves += g.sans[i] + (i + 1 < g.sans.length ? ' ' : '');
     }
-    game = null;
+    var white = g.human === 'white' ? t('you') : 'rún', black = g.human === 'black' ? t('you') : 'rún';
+    var date = new Date(), day = date.getFullYear() + '.' + pad(date.getMonth() + 1) + '.' + pad(date.getDate());
+    return [
+      '[Event "' + t('localGame') + '"]',
+      '[Site "lidraughts.local"]',
+      '[Date "' + day + '"]',
+      '[White "' + white + '"]',
+      '[Black "' + black + '"]',
+      '[Result "' + (g.result || '*') + '"]',
+      '[GameType "' + g.v.pdnGameType + '"]',
+      '',
+      moves + (g.result ? ' ' + g.result : '')
+    ].join('\n');
   }
 
-  // a value from the URL, only if it is one of the choices of the panel
-  function clampChoice(n, choices, fallback) {
-    return choices.indexOf(n) >= 0 ? n : fallback;
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function openAnalysis() {
+    if (!game) return;
+    location.href = 'index.html?variant=' + encodeURIComponent(game.v.key) + '#pdn=' + encodeURIComponent(pdnText());
   }
 
-  // Called by local.js after each board start (and on New game).
-  function attach(ctrl, variant, orientation) {
-    // play mode only when a game was asked for (New game sets ?depth=); plain analysis is unchanged
-    if (!urlParam('depth')) { game = null; return; }
-    var v = variantByKey(variant.key || variant);
-    var depth = clampChoice(parseInt(urlParam('depth'), 10), DEPTHS, DEFAULT_DEPTH);
-    var seconds = clampChoice(parseInt(urlParam('seconds'), 10), SECONDS, DEFAULT_SECONDS);
-    game = { ctrl: ctrl, variant: v, human: orientation || 'white', depth: depth, seconds: seconds };
-    // practice mode asks this for the depth at which the computer may move (see ui/analyse/src/practice)
-    ctrl.practiceDepth = function() { return depth; };
-    status('You play ' + (game.human === 'white' ? 'White' : 'Black') + ', strength: depth ' + depth + ', ' + seconds + ' s per move.');
+  // ----- start -----
 
-    var first = ctrl.turnColor() !== game.human; // the engine moves first
-    var begin = function() {
-      if (!game || game.ctrl !== ctrl) return;
-      if (ctrl.node.ply === 0 && first) {
-        // the engine's side moves first: a random legal opening move, so games vary
-        var moves = legalFirstMoves(v);
-        if (moves.length) {
-          var pick = moves[Math.floor(Math.random() * moves.length)].split('-');
-          ctrl.sendMove(pick[0], pick[1]); // a plain move: orig and dest (playUci wants a capture-style uci)
-        }
-        return setTimeout(begin, 50);
-      }
-      ctrl.togglePractice();
-      watch();
+  $(function() {
+    var variants = L.start.variants;
+    var v = L.start.variant;
+    var colour = param('colour') === 'black' ? 'black' : 'white';
+    var depth = pick(param('depth'), DEPTHS, DEFAULT_DEPTH);
+    var seconds = pick(param('seconds'), SECONDS, DEFAULT_SECONDS);
+
+    document.title = t('playAgainstRun') + ' • ' + v.name;
+    $('main.round .round__side').append(panelHtml(variants, v, colour, depth, seconds));
+
+    var fen = v.initialFen;
+    var data = roundData(v, fen, colour, depth);
+    var engineColour = colour === 'white' ? 'black' : 'white';
+
+    game = {
+      v: v,
+      human: colour,
+      engine: engineColour,
+      depth: depth,
+      seconds: seconds,
+      fen: fen,
+      turn: data.game.player,
+      sans: [],
+      uci: [],
+      over: false,
+      result: null
     };
-    setTimeout(begin, 0);
-  }
+    engine = new Engine(v);
 
-  function watch() {
-    var g = game;
-    if (!g) return;
-    var ctrl = g.ctrl;
-    var thinkingNode = null, thinkingSince = 0;
-    var timer = setInterval(function() {
-      if (game !== g) return clearInterval(timer);
-      var over = ctrl.gameOver();
-      if (over || ctrl.node.threefold) {
-        clearInterval(timer);
-        ctrl.ceval.stop();
-        status('Game over.');
-        return;
-      }
-      // time per move: rún searches by depth, so when the time is up the best move found so far is played
-      // (practice mode plays by itself as soon as the depth is reached; whichever comes first)
-      if (ctrl.turnColor() === g.human) { thinkingNode = null; return; }
-      if (thinkingNode !== ctrl.node) { thinkingNode = ctrl.node; thinkingSince = Date.now(); return; }
-      var ev = ctrl.node.ceval;
-      if (Date.now() - thinkingSince >= g.seconds * 1000 && ev && ev.depth >= 2 && ev.pvs && ev.pvs.length) {
-        thinkingNode = null;
-        ctrl.playBestMove();
-      }
-    }, 250);
-  }
+    li.socket = { send: socketSend, getVersion: function() { return 0; } };
+    round = window.LidraughtsRound.app({
+      data: data,
+      i18n: L.i18n,
+      socketSend: socketSend,
+      onChange: function() {},
+      element: document.querySelector('main.round .round__app'),
+      crosstableEl: document.querySelector('main.round .round__underboard')
+    });
+    window.localPlayReady = true; // handle for tests
 
-  function detach() {
-    stopGame();
-  }
+    status(t('yourMove'));
+    if (game.turn === engineColour) {
+      status(t('thinking', { depth: depth }));
+      randomOpening() || computerMove();
+    }
+  });
 
-  li.localPlay = {
-    mount: mount,
-    attach: attach,
-    detach: detach,
-    DEPTHS: DEPTHS,
-    SECONDS: SECONDS
+  window.lidraughtsLocalPlay = {
+    game: function() { return game; },
+    pdn: function() { return game ? pdnText() : ''; }
   };
 })();

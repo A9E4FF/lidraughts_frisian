@@ -1,10 +1,11 @@
 /*
- * Play test of the local site (task L4): for each variant, opens dist/local-site/index.html from file://,
- * starts a game against rún with the play panel, plays the human side with the first legal move and
- * waits for rún's replies, until the game ends or a ply cap is reached. Checks the console and the result.
+ * Play test of the local site (task L4): for each variant, opens dist/local-site/play.html from file://, plays
+ * the human side by clicking the round page's board with legal moves from the rules, lets rún answer, and then
+ * resigns. It checks the console, that every move of the game is on the round page, the game-over path, and
+ * that the analysis board after the game shows the same moves and can request a computer analysis.
  *
  * Usage: node ui/local/test/play.js [siteDir] [screenshotDir] [variant ...]
- * Env: PLIES (ply cap per game, default 16). Needs the `playwright` package with Chromium.
+ * Env: PLIES (human moves before resigning, default 4). Needs the `playwright` package with Chromium (Node 20+).
  */
 const path = require('path');
 const fs = require('fs');
@@ -14,107 +15,120 @@ const root = path.resolve(__dirname, '../../..');
 const siteDir = path.resolve(root, process.argv[2] || 'dist/local-site');
 const shotDir = path.resolve(root, process.argv[3] || 'dist/local-site-screenshots');
 const only = process.argv.slice(4);
-const cap = parseInt(process.env.PLIES || '16', 10);
-// each game gets at most 5 minutes in total (the wait for rún's reply is cut short at the deadline)
-const BUDGET_MS = 5 * 60 * 1000;
-let deadline = 0;
-const left = () => Math.max(1000, deadline - Date.now());
-// human colour per variant: frisian8 also checks the random opening (rún moves first)
-const games = [['frisian8', 'black'], ['frisian10', 'white'], ['frisian12', 'white'], ['maleys10', 'white']]
-  .filter(g => !only.length || only.includes(g[0]));
+const plies = parseInt(process.env.PLIES || '4', 10);
+// human colour per variant; frisian8 plays Black, so that rún opens the game (the random opening)
+const games = [
+  ['frisian8', 'black', 8],
+  ['frisian', 'white', 10],
+  ['frisian12', 'white', 12],
+  ['maleys', 'white', 10]
+].filter(g => !only.length || only.includes(g[0]));
+const BUDGET_MS = 5 * 60 * 1000; // a game gets at most five minutes
+
+// centre of a field on the board: white at the bottom has field 1 at the top left; black has it at the bottom right
+function centre(box, n, size, flip) {
+  const perRow = size / 2, sq = box.width / size;
+  const row = Math.floor((n - 1) / perRow), col = 2 * ((n - 1) % perRow) + (row % 2 === 0 ? 1 : 0);
+  let x = (col + 0.5) * sq, y = (row + 0.5) * sq;
+  if (flip) { x = box.width - x; y = box.height - y; }
+  return { x: box.x + x, y: box.y + y };
+}
+
+const fail = (msgs, m) => msgs.push(m);
 
 (async () => {
   fs.mkdirSync(shotDir, { recursive: true });
   const browser = await chromium.launch();
   let failed = false;
-  for (const [key, human] of games) {
-    deadline = Date.now() + BUDGET_MS;
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  for (const [key, human, size] of games) {
+    const deadline = Date.now() + BUDGET_MS;
     const problems = [];
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.on('console', m => {
+      // the browser's autoplay policy says so when the sound context starts before a click: not a problem here
+      if (/AudioContext was not allowed to start/.test(m.text())) return;
       if (m.type() === 'error' || m.type() === 'warning') problems.push(`console.${m.type()}: ${m.text()}`);
     });
     page.on('pageerror', e => problems.push('page error: ' + e.message));
     page.on('requestfailed', r => {
       if (!/fonts\.gstatic\.com/.test(r.url())) problems.push(`request failed: ${r.url()}`);
     });
-    await page.goto('file://' + path.join(siteDir, 'index.html') + '?variant=' + key);
-    await page.waitForSelector('main.analyse cg-board piece');
-    await page.evaluate(() => { try { localStorage.removeItem('client-eval-enabled'); } catch (e) {} });
-    await page.selectOption('.local-play select[name=colour]', human);
-    await page.selectOption('.local-play select[name=depth]', '4');
-    await page.selectOption('.local-play select[name=seconds]', '2');
-    await page.click('.local-play button.new-game');
-    await page.waitForFunction(() => window.lidraughts.localAnalyse && window.lidraughts.localAnalyse.ctrl().practice, null, { timeout: 60000 });
+    const url = 'file://' + path.join(siteDir, 'play.html') + `?variant=${key}&colour=${human}&depth=4&seconds=1`;
+    await page.goto(url);
+    await page.waitForSelector('cg-board piece');
 
-    const t0 = Date.now();
-    let plies = 0, over = false;
-    while (plies < cap && !over && Date.now() < deadline) {
-      // human: first legal move
-      await page.waitForFunction(h => {
-        const c = window.lidraughts.localAnalyse.ctrl();
-        return c.gameOver() || c.node.threefold || (c.turnColor() === h && c.draughtsground.state.movable.dests && Object.keys(c.draughtsground.state.movable.dests).length > 0);
-      }, human, { timeout: left() }).catch(() => problems.push('human turn not reached'));
-      over = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); return !!(c.gameOver() || c.node.threefold); });
-      if (over) break;
-      const ply0 = await page.evaluate(() => window.lidraughts.localAnalyse.ctrl().node.ply);
-      const moved = await page.evaluate(() => {
-        const c = window.lidraughts.localAnalyse.ctrl(), d = c.draughtsground.state.movable.dests || {};
-        const o = Object.keys(d)[0];
-        if (o === undefined) return false; // no move for the human: the game has ended
-        // a capture: play the longest uci, a whole multi-capture (a shorter one leaves a ghost piece mid-capture)
-        if (c.node.destsUci && c.node.destsUci.length) {
-          const full = c.node.destsUci.reduce((a, b) => (b.length > a.length ? b : a));
-          c.playUci(full);
-        }
-        else c.sendMove(o, d[o][0]);
-        return true;
-      });
-      if (!moved) { over = true; break; }
-      // a multi-capture may need more clicks: while it is still the human's turn, keep finishing it
-      for (let k = 0; k < 12; k++) {
-        const more = await page.waitForFunction(h => {
-          const c = window.lidraughts.localAnalyse.ctrl();
-          return c.gameOver() || c.turnColor() !== h || (c.draughtsground.state.movable.dests && Object.keys(c.draughtsground.state.movable.dests).length > 0);
-        }, human, { timeout: left() }).then(() => true, () => false);
-        if (!more) break;
-        const again = await page.evaluate(h => {
-          const c = window.lidraughts.localAnalyse.ctrl();
-          if (c.gameOver() || c.turnColor() !== h) return false;
-          const d = c.draughtsground.state.movable.dests || {}, o = Object.keys(d)[0];
-          if (o === undefined) return false;
-          if (c.node.destsUci && c.node.destsUci.length) c.playUci(c.node.destsUci.reduce((a, b) => (b.length > a.length ? b : a)));
-          else c.sendMove(o, d[o][0]);
-          return true;
-        }, human);
-        if (!again) break;
-        await page.waitForTimeout(300);
-      }
-      console.log(`${key}: human move ${plies + 1}, ply ${ply0} -> ${ply0 + 1}`);
-      plies++;
-      // rún: its reply (or the end of the game)
-      await page.waitForFunction(p => {
-        const c = window.lidraughts.localAnalyse.ctrl();
-        return c.node.ply > p + 1 || c.gameOver() || c.node.threefold;
-      }, ply0, { timeout: left() }).catch(async () => {
-        const d = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); const e = c.node.ceval;
-          return { ply: c.node.ply, turn: c.turnColor(), fen: c.node.fen, ceval: !!c.ceval.enabled(), depth: e && e.depth, maxDepth: e && e.maxDepth, millis: e && e.millis, pv: e && e.pvs && e.pvs[0].moves.slice(0, 4), practice: !!c.practice }; });
-        problems.push(`${key}: no reply from rún before the 5-minute cap: ${JSON.stringify(d)}`);
-      });
-      over = await page.evaluate(() => { const c = window.lidraughts.localAnalyse.ctrl(); return !!(c.gameOver() || c.node.threefold); });
-      if (over) break;
-      plies++;
-    }
-    const result = await page.evaluate(() => {
-      const c = window.lidraughts.localAnalyse.ctrl();
-      return { ply: c.node.ply, over: c.gameOver() || (c.node.threefold ? 'threefold' : null), turn: c.turnColor() };
+    const state = () => page.evaluate(() => {
+      const g = window.lidraughtsLocalPlay.game();
+      return { fen: g.fen, turn: g.turn, over: g.over, sans: g.sans.slice(), result: g.result, human: g.human };
     });
-    const feedback = (await page.textContent('.practice-box .feedback').catch(() => '')).trim();
-    console.log(`${key}: ${result.ply} plies in ${((Date.now() - t0) / 1000).toFixed(0)} s | over=${result.over} | box "${feedback}"`);
-    await page.screenshot({ path: path.join(shotDir, `play-${key}.png`), scale: 'device' }).catch(() => {});
-    if (problems.length) { failed = true; console.log(problems.map(p => '  ' + p).join('\n')); }
+    // the engine's move is on the board when it is the human's turn again (or the game is over)
+    const waitTurn = () => page.waitForFunction(() => {
+      const g = window.lidraughtsLocalPlay.game();
+      return g.over || g.turn === g.human;
+    }, null, { timeout: Math.min(deadline - Date.now(), 150000) }).catch(() => fail(problems, `${key}: rún did not answer within the time`));
+
+    const box = await page.locator('.round__app cg-board').first().boundingBox();
+    const flip = human === 'black';
+    let moved = 0;
+    await waitTurn();
+    for (let i = 0; i < plies; i++) {
+      const s = await state();
+      if (s.over) break;
+      // a legal move for the human, from the rules: prefer a plain move, a capture only when there is no other
+      const legal = await page.evaluate(([v, fen]) => window.DraughtsRules.situation(v, fen).moves, [key, s.fen]);
+      const plain = legal.filter(m => (m.taken || []).length === 0);
+      const m = (plain.length ? plain : legal)[Math.floor(Math.random() * (plain.length ? plain.length : legal.length))];
+      const a = centre(box, m.orig, size, flip), b = centre(box, m.dest, size, flip);
+      await page.mouse.click(a.x, a.y);
+      await page.waitForTimeout(150);
+      await page.mouse.click(b.x, b.y);
+      await page.waitForTimeout(250);
+      const after = await state();
+      // rún may answer before the click's 250 ms are over: the human's move is the first new one
+      if (after.sans.length < s.sans.length + 1 || !/^\d+[-x]/.test(after.sans[s.sans.length] || '')) {
+        fail(problems, `${key}: the move ${m.orig}-${m.dest} was not played on the board (sans ${after.sans.length})`);
+        break;
+      }
+      moved++;
+      await waitTurn();
+      await page.waitForTimeout(400); // the round page shows the reply after its own animation
+    }
+    const before = await state();
+    console.log(`${key}: ${before.sans.length} plies, last ${before.sans.slice(-2).join(' ')}, turn ${before.turn}`);
+
+    // the round page's own resign: the button asks twice (confirmResign), the second press resigns
+    if (!before.over) {
+      await page.locator('.round__app [title="Resign"]:not(.yes)').first().click();
+      await page.waitForTimeout(300);
+      await page.locator('.round__app .act-confirm.resign .fbt.yes').first().click();
+      await page.waitForTimeout(800);
+    }
+    const end = await state();
+    if (!end.over) fail(problems, `${key}: the game did not end after resigning`);
+    if (end.result !== (human === 'white' ? '0-1' : '1-0')) fail(problems, `${key}: result ${end.result} after resigning`);
+    await page.screenshot({ path: path.join(shotDir, `play-${key}-over.png`) });
+
+    // the analysis board after the game: the same moves, and the computer analysis button works there
+    const analysis = page.locator('.local-analysis').first();
+    if (!(await analysis.count())) fail(problems, `${key}: no analysis link after the game`);
+    else {
+      await analysis.click();
+      await page.waitForURL(/index\.html.*#pdn=/, { timeout: 15000 }).catch(() => fail(problems, `${key}: the analysis board did not open`));
+      await page.waitForSelector('main.analyse cg-board piece', { timeout: 15000 }).catch(() => fail(problems, `${key}: analysis board has no board`));
+      const shown = await page.evaluate(() => document.querySelectorAll('.tview2 move').length).catch(() => -1);
+      if (shown !== end.sans.length) fail(problems, `${key}: analysis board shows ${shown} moves, the game has ${end.sans.length}`);
+      await page.screenshot({ path: path.join(shotDir, `play-${key}-analysis.png`) });
+    }
+
+    const result = problems.length ? 'FAILED' : 'ok';
+    console.log(`${key}: ${result}`);
+    for (const p of problems.slice(0, 12)) console.log('  ' + p);
+    if (problems.length) failed = true;
     await page.close();
   }
   await browser.close();
-  process.exit(failed ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+  if (failed) process.exitCode = 1;
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});
