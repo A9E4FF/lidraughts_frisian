@@ -140,25 +140,44 @@
     return run(ctrl, redraw);
   };
 
-  // The request control and chart are lidraughts' own: the "Request a computer analysis" form of the game page
-  // (form.future-game-analysis, app/views/analyse/replay.scala) and its advantage chart (chart/acpl.js with
-  // Highcharts, loaded from assets/ as on the server). The side panel here holds both; the server's
-  // underboard (serverSideUnderboard.ts) is not used, because it replaces the board's FEN and PDN boxes.
+  // The request control and chart are lidraughts' own: the "Computer analysis" panel of the game page's
+  // underboard (app/views/analyse/replay.scala: div.computer-analysis with form.future-game-analysis, replaced
+  // by the advantage chart #acpl-chart once there is an analysis; chart/acpl.js with Highcharts, loaded from
+  // assets/ as on the server) and its CSS (analyse.local: _computer-analysis.scss). The side panel here holds
+  // it; the server's underboard (serverSideUnderboard.ts) is not used, because it replaces the board's FEN and
+  // PDN boxes. The summary per colour and "Learn from your mistakes" are the board's own (ui/analyse acpl.ts).
+  var FORM_HTML = '<form class="future-game-analysis">' +
+    '<button type="submit" class="button text"><span class="is3 text" data-icon="\ue004">Request a computer analysis</span></button>' +
+    '</form>';
+
   li.localGameAnalysisPanel = {
     mount: function(side, analyse) {
       var $ = window.jQuery;
-      var $box = $('<section class="local-analysis">' +
-        '<form class="future-game-analysis">' +
-          '<button type="submit" class="button text"><span class="is3 text" data-icon="\ue004">Request a computer analysis</span></button>' +
-        '</form>' +
-        '<div id="acpl-chart"></div>' +
+      var analysedPlies = null; // length of the mainline when the chart was drawn
+      var $box = $('<section class="local-analysis analyse__underboard">' +
+        '<div class="analyse__underboard__panels"><div class="computer-analysis active">' + FORM_HTML + '</div></div>' +
       '</section>');
+      var $panel = $box.find('.computer-analysis');
       side.append($box);
-      $box.find('form').on('submit', function() {
-        var $btn = $box.find('button').prop('disabled', true);
+
+      function showForm() {
+        analysedPlies = null;
+        $panel.html(FORM_HTML);
+      }
+
+      // the chart only shows the analysed game: moves added afterwards bring the request button back
+      li.pubsub.on('analysis.change', function() {
+        if (analysedPlies === null || running) return;
+        if (analyse.ctrl().tree.lastPly() !== analysedPlies) showForm();
+      });
+
+      $panel.on('submit', 'form', function() {
+        var $btn = $panel.find('button').prop('disabled', true);
         run(analyse.ctrl(), analyse.redraw).then(function(ok) {
-          $btn.prop('disabled', false);
-          if (ok) drawChart(analyse);
+          if (!ok) return $btn.prop('disabled', false);
+          analysedPlies = analyse.ctrl().tree.lastPly();
+          $panel.html('<div id="acpl-chart"></div>');
+          drawChart(analyse);
         });
         return false;
       });
@@ -167,11 +186,10 @@
 
   // lidraughts' advantage chart, as the game page draws it
   function drawChart(analyse) {
-    var $ = window.jQuery, ctrl = analyse.ctrl();
+    var ctrl = analyse.ctrl();
     li.loadScript('javascripts/chart/acpl.js').then(function() {
       var el = document.getElementById('acpl-chart');
-      if (li.advantageChart.update && el && window.Highcharts && $(el).highcharts()) li.advantageChart.update(ctrl.getChartData());
-      else li.advantageChart(ctrl.getChartData(), ctrl.trans, el);
+      if (el) li.advantageChart(ctrl.getChartData(), ctrl.trans, el);
     });
   }
 

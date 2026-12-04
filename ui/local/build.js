@@ -8,7 +8,8 @@
  *
  * The pages must open from disk (file://): only <script>/<link> tags with relative URLs, no
  * fetch, no absolute /assets/... paths. The English i18n strings are generated from
- * translation/source/*.xml, for exactly the keys that app/views/board/userAnalysisI18n.scala and
+ * translation/source/*.xml, for exactly the keys that app/views/board/userAnalysisI18n.scala,
+ * app/views/analyse/jsI18n.scala (the game page: "Learn from your mistakes") and
  * app/views/board/bits.scala (the editor) send. The local pages' own English text is LOCAL_TEXT
  * below; every t('key') in ui/local/src must have an entry there, or the build fails.
  *
@@ -120,7 +121,7 @@ for (const page of pages) {
 }
 
 // css the pages load up front, plus the ones ui/analyse loads on demand (lidraughts.loadCssPath)
-const cssKeys = ['site', 'lobby', 'analyse.free', 'analyse.keyboard', 'nag-circle', 'editor', 'round'];
+const cssKeys = ['site', 'lobby', 'analyse.local', 'analyse.keyboard', 'nag-circle', 'editor', 'round'];
 
 fs.rmSync ? fs.rmSync(outDir, { recursive: true, force: true }) : fs.rmdirSync(outDir, { recursive: true });
 fs.mkdirSync(assets, { recursive: true });
@@ -153,7 +154,7 @@ const referenced = new Set();
 for (const key of cssKeys) for (const theme of themes) {
   const name = `${key}.${theme}.${cssMode}.css`, file = path.join(pub, 'css', name);
   if (!exists(file)) {
-    if (key === 'site' || key === 'lobby' || key === 'analyse.free' || key === 'editor' || key === 'round') fail(`missing public/css/${name}: run ./ui/build first`);
+    if (key === 'site' || key === 'lobby' || key === 'analyse.local' || key === 'editor' || key === 'round') fail(`missing public/css/${name}: run ./ui/build first`);
     continue;
   }
   const css = fs.readFileSync(file, 'utf8');
@@ -202,7 +203,7 @@ function messages(db) {
 }
 
 const i18n = {};
-for (const scala of ['app/views/board/userAnalysisI18n.scala', 'app/views/board/bits.scala', 'app/views/round/jsI18n.scala']) {
+for (const scala of ['app/views/board/userAnalysisI18n.scala', 'app/views/board/bits.scala', 'app/views/analyse/jsI18n.scala', 'app/views/round/jsI18n.scala']) {
   const i18nSource = fs.readFileSync(path.join(root, scala), 'utf8').replace(/\/\/.*$/gm, '');
   const keyRe = /\btrans\.(?:(\w+)\.)?(\w+)\b/g;
   let km, unknown = [];

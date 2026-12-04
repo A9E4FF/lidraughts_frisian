@@ -77,7 +77,14 @@ position of the mainline in turn (depth 6, through the board's own engine), the 
 nodes (centipawns, white's point of view), and the board gets the same summary a server analysis
 gives (average centipawn loss, inaccuracies, mistakes, blunders at win-chance losses of 10, 20 and 30
 points). lidraughts' advantage chart (`chart/acpl.js` with Highcharts, copied to `assets/` by the build)
-is drawn under the button. `node ui/local/test/analysis.js` runs it from file://.
+replaces the button, in the markup of the game page's "Computer analysis" panel; a move added to the
+game afterwards brings the button back. "Learn from your mistakes" is the board's own retrospection.
+
+The page loads the CSS build `analyse.local` (`ui/analyse/css/_analyse.local.scss`): the free analysis
+board plus the game page's summary (`_acpl.scss`), retrospection (`_retro.scss`) and computer-analysis
+panel (`_computer-analysis.scss`, also used by the game page). The English texts of the retrospection
+come from `app/views/analyse/jsI18n.scala`, like the rest of the board's strings.
+`node ui/local/test/analysis.js` runs it from file://, including a check that the summary has no overlaps.
 
 ## Build and test
 
