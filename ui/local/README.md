@@ -40,6 +40,16 @@ Engine analysis: `public/vendor/run` (rún as WebAssembly, `engine/run/wasm`) is
 `window.RunEngine.createWorker()` instead of Scan's `vendor/scan/*.wasm.js` (all four variants; `engine/` is
 only loaded for the variant in use: 8x8 about 10 MB, 10x10 about 11 MB, 12x12 about 10 MB; Maleys needs no data).
 
+## Computer analysis of a game
+
+The side panel has lidraughts' own "Request a computer analysis" button (the form of the game page,
+`app/views/analyse/replay.scala`). `src/analysis.js` answers it in the browser: rún looks at every
+position of the mainline in turn (depth 6, through the board's own engine), the evaluations go on the
+nodes (centipawns, white's point of view), and the board gets the same summary a server analysis
+gives (average centipawn loss, inaccuracies, mistakes, blunders at win-chance losses of 10, 20 and 30
+points). lidraughts' advantage chart (`chart/acpl.js` with Highcharts, copied to `assets/` by the build)
+is drawn under the button. `node ui/local/test/analysis.js` runs it from file://.
+
 ## Build and test
 
 ```sh

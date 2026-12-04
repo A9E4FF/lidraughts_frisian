@@ -96,6 +96,10 @@ const allBundles = new Set(pages.flatMap(p => p.bundles));
 for (const s of allBundles) copy(path.join(pub, 'compiled', s), path.join(assets, 'compiled', s));
 const localSrc = fs.readdirSync(path.join(__dirname, 'src')).filter(f => f.endsWith('.js'));
 for (const f of localSrc) copy(path.join(__dirname, 'src', f), path.join(assets, 'local', f));
+// lidraughts' own advantage chart for the computer analysis (ui/analyse serverSideUnderboard -> chart/acpl.js),
+// with the Highcharts it draws on: the chart loader reads these from assets/javascripts and assets/vendor
+copyDir(path.join(pub, 'javascripts/chart'), path.join(assets, 'javascripts/chart'));
+copy(path.join(pub, 'vendor/highcharts-4.2.5/highcharts.js'), path.join(assets, 'vendor/highcharts-4.2.5/highcharts.js'));
 
 // every t('key') of the local pages needs its English text
 const used = new Set();

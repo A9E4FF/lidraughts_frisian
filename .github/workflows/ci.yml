@@ -110,6 +110,8 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/smoke.js
       - name: Editor, PDN and FEN import/export for all four variants from file://
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/editor-pdn.js
+      - name: Computer analysis of a game (request button, evaluations, chart) from file://
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node ui/local/test/analysis.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
