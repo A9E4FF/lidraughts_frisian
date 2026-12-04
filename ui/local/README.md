@@ -42,15 +42,32 @@ only loaded for the variant in use: 8x8 about 10 MB, 10x10 about 11 MB, 12x12 ab
 
 ## Play against rún
 
-The side panel's "Play against rún" has the options of the first site's Play Engine tab: variant, colour,
-strength (rún's search depth, 4 to 16) and time per move (1 to 30 seconds). New game starts the page
-again with `?variant=&colour=&depth=&seconds=`. The game runs in the board's own practice mode; rún
-moves when it has reached the depth, or, when the time per move is up first, plays the best move it has
-found so far. `node ui/local/test/play.js` plays a game per variant, `node ui/local/test/play-time.js`
-checks the time cap.
+`play.html` is the round page of lidraughts (`ui/round`, the page `app/views/round/player.scala` builds on the
+server) with rún as the opponent. `src/play.js` makes the page's data (the JSON the server sends a round, see
+`RoundData` in `ui/round/src/interfaces.ts`) and answers the round's socket messages the way the server does:
+
+- the player's `move` is checked with `DraughtsRules.anaMove` and answered with a `move` message; the
+  legal moves the round may play come from `DraughtsRules.situation` in the round's own format
+  (`JsonView.possibleMoves`: two-digit squares, not the analysis board's one-letter squares),
+- rún's move comes from its own search (`RunEngine.createWorker()`, the Hub protocol in `engine/run/protocol.txt`:
+  `pos`, `level depth`, `level move-time`, `go think`, then `done move=`). Its notation (`32-28`, `28x19x23`:
+  from, to, then the captured squares) is matched to the rules' legal move with the same squares and captures,
+  so the move is played through the rules as any other,
+- a `resign` ends the game with `endData`. The game ends when the side to move has no move (the other side
+  wins) or the site's own draw rule applies (Frisian king endings). Repetition is not a draw.
+
+The panel above the board ("Play against rún") has the options of the first site's Play Engine tab: variant,
+colour, strength (rún's search depth, 4 to 16) and time per move (1 to 30 seconds). New game reloads the page
+with `?variant=&colour=&depth=&seconds=`. When the game is over, "Analysis board" opens the game as a PDN in
+`index.html`, where "Request a computer analysis" works as described below. The analysis board also links to
+the play page ("Play against rún" in its side panel).
 
 Not done: the opening book. rún uses its book only in a search that is not an analysis (`go` without
-`analyze`), the board's engine always asks for an analysis, and book data exists only for Frisian 10x10.
+`analyze`); the play page uses `go think`, but the book is off (`set-param name=book value=false`), and book
+data exists only for Frisian 10x10.
+
+`node ui/local/test/play.js` plays a few moves per variant by clicking the board, resigns, and opens the analysis
+board after the game. `node ui/local/test/play-time.js` checks the time per move at depth 16.
 
 ## Computer analysis of a game
 

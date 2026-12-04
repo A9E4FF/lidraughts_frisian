@@ -50,9 +50,9 @@
 
   // ----- user analysis JSON (round JsonView.userAnalysisJson + RoundApi.withTree) -----
 
-  // ?colour=black puts Black at the bottom (play mode, ui/local/src/play.js)
+  // the analysis board shows White at the bottom; the play page is play.html (ui/local/src/play.js)
   function colourAtBottom() {
-    return /[?&]colour=black\b/.test(location.search) ? 'black' : 'white';
+    return 'white';
   }
 
   function userAnalysisData(start) {
@@ -134,8 +134,6 @@
       analyse;
     document.title = li.trans(L.i18n).noarg('analysis') + ' • ' + variant.name;
     $('main.analyse .analyse__side').append(variantMenu(variant, start.variants));
-    // play-mode panel (ui/local/src/play.js), part of the side the board clones below
-    if (li.localPlay) li.localPlay.mount($('main.analyse .analyse__side'), start.variants, variant);
     // ui/site's handler for .mselect is bound in an idle callback; the checkbox toggles it anyway.
 
     var socket = makeSocket(function(t, d) {
@@ -155,7 +153,6 @@
     cfg.$side = $('.analyse__side').clone();
     analyse = window.LidraughtsAnalyse.start(cfg);
     li.localAnalyse = analyse; // handle for tests
-    if (li.localPlay) li.localPlay.attach(analyse.ctrl(), variant, colourAtBottom());
     if (li.localGameAnalysisPanel) li.localGameAnalysisPanel.mount($('main.analyse .analyse__side'), analyse);
     // the PDN box is filled by the view's patch: one redraw at boot shows the game or position
     analyse.redraw();

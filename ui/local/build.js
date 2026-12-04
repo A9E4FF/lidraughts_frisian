@@ -32,7 +32,35 @@ const LOCAL_TEXT = {
   pdnUnsupported: 'This site does not offer the variant {variant}. Showing the start position instead.',
   pdnIllegalMove: 'Stopped at the move {move}: {error}',
   pdnStopped: 'Stopped reading the PDN: {error}',
-  fenInvalid: 'Not a valid {variant} position: {fen}. Showing the start position instead.'
+  fenInvalid: 'Not a valid {variant} position: {fen}. Showing the start position instead.',
+  // play page (ui/local/src/play.js) and the links to it
+  playAgainstRun: 'Play against rún',
+  you: 'You',
+  illegalMove: 'That is not a legal move: {error}',
+  yourMove: 'Your move.',
+  gameOver: 'Game over.',
+  thinking: 'rún is thinking (depth {depth}).',
+  thinkingDepth: 'rún is thinking: depth {depth} of {max}.',
+  engineFailed: 'rún could not play its move.',
+  variant: 'Variant',
+  colour: 'Colour',
+  white: 'White',
+  black: 'Black',
+  random: 'Random',
+  strength: 'Strength',
+  timePerMove: 'Time per move',
+  depth: 'Depth {depth}',
+  secondOne: '1 second',
+  seconds: '{n} seconds',
+  newGame: 'New game',
+  analysisBoard: 'Analysis board',
+  localGame: 'Local game'
+};
+
+// English strings the server's translations do not give the way the local site needs them: the engine's
+// name is rún, and the round page's "level" line names it so (translation: "%1$s level %2$s")
+const I18N_OVERRIDE = {
+  aiNameLevelAiLevel: 'rún level %2$s'
 };
 
 function fail(msg) {
@@ -69,13 +97,20 @@ const pages = [{
   name: 'index.html',
   template: 'index.html',
   bundles: [bundle('lidraughts.deps.js'), bundle('lidraughts.site.js'), 'draughts-rules.min.js', bundle('lidraughts.analyse.js')],
-  local: ['common.js', 'start.js', 'links.js', 'play.js', 'analysis.js', 'local.js'],
+  local: ['common.js', 'start.js', 'links.js', 'analysis.js', 'local.js'],
   engine: true
 }, {
   name: 'editor.html',
   template: 'editor.html',
   bundles: [bundle('lidraughts.deps.js'), bundle('lidraughts.site.js'), 'draughts-rules.min.js', bundle('lidraughts.editor.js')],
   local: ['common.js', 'start.js', 'links.js', 'editor.js']
+}, {
+  // the round page (ui/round) with rún as the opponent: app/views/round/player.scala, without a server
+  name: 'play.html',
+  template: 'play.html',
+  bundles: [bundle('lidraughts.deps.js'), bundle('lidraughts.site.js'), 'draughts-rules.min.js', bundle('lidraughts.round.js')],
+  local: ['common.js', 'start.js', 'play.js'],
+  engine: true
 }];
 // the production bundles have no deps file: site.min contains them
 for (const page of pages) {
@@ -86,7 +121,7 @@ for (const page of pages) {
 }
 
 // css the pages load up front, plus the ones ui/analyse loads on demand (lidraughts.loadCssPath)
-const cssKeys = ['site', 'lobby', 'analyse.local', 'analyse.keyboard', 'nag-circle', 'editor'];
+const cssKeys = ['site', 'lobby', 'analyse.local', 'analyse.keyboard', 'nag-circle', 'editor', 'round'];
 
 fs.rmSync ? fs.rmSync(outDir, { recursive: true, force: true }) : fs.rmdirSync(outDir, { recursive: true });
 fs.mkdirSync(assets, { recursive: true });
@@ -119,7 +154,7 @@ const referenced = new Set();
 for (const key of cssKeys) for (const theme of themes) {
   const name = `${key}.${theme}.${cssMode}.css`, file = path.join(pub, 'css', name);
   if (!exists(file)) {
-    if (key === 'site' || key === 'lobby' || key === 'analyse.local' || key === 'editor') fail(`missing public/css/${name}: run ./ui/build first`);
+    if (key === 'site' || key === 'lobby' || key === 'analyse.local' || key === 'editor' || key === 'round') fail(`missing public/css/${name}: run ./ui/build first`);
     continue;
   }
   const css = fs.readFileSync(file, 'utf8');
@@ -168,7 +203,7 @@ function messages(db) {
 }
 
 const i18n = {};
-for (const scala of ['app/views/board/userAnalysisI18n.scala', 'app/views/board/bits.scala', 'app/views/analyse/jsI18n.scala']) {
+for (const scala of ['app/views/board/userAnalysisI18n.scala', 'app/views/board/bits.scala', 'app/views/analyse/jsI18n.scala', 'app/views/round/jsI18n.scala']) {
   const i18nSource = fs.readFileSync(path.join(root, scala), 'utf8').replace(/\/\/.*$/gm, '');
   const keyRe = /\btrans\.(?:(\w+)\.)?(\w+)\b/g;
   let km, unknown = [];
@@ -184,6 +219,8 @@ for (const scala of ['app/views/board/userAnalysisI18n.scala', 'app/views/board/
   }
   if (unknown.length) fail(`translation keys not found in ${scala}: ` + unknown.join(', '));
 }
+
+Object.assign(i18n, I18N_OVERRIDE);
 
 const enTimeago = fs.readFileSync(path.join(root, 'modules/i18n/src/main/TimeagoLocales.scala'), 'utf8')
   .match(/"en" -> """([\s\S]*?)"""/);
