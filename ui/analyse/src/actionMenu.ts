@@ -6,6 +6,7 @@ import { MaybeVNodes } from './interfaces';
 import { AutoplayDelay } from './autoplay';
 import { boolSetting, BoolSetting } from './boolSetting';
 import AnalyseCtrl from './ctrl';
+import { patternSettingsAvailable, patternDisplayOn, patternEvalOn, setPatternDisplay, setPatternEval } from 'ceval';
 import { cont as contRoute } from 'game/router';
 import { bind, dataIcon } from './util';
 import * as pdnExport from './pdnExport';
@@ -252,6 +253,22 @@ export function view(ctrl: AnalyseCtrl): VNode {
         checked: ceval.infinite(),
         change: ctrl.cevalSetInfinite
       }, ctrl),
+      ...(patternSettingsAvailable(ceval) ? [
+        ctrlBoolSetting({
+          name: 'Pattern Display',
+          title: 'Heatmap and terms of the pattern evaluation (rún, Frisian 10 x 10)',
+          id: 'pattern-display',
+          checked: patternDisplayOn(),
+          change: setPatternDisplay
+        }, ctrl),
+        ctrlBoolSetting({
+          name: 'Pattern Eval Score',
+          title: 'The summed pattern terms alone, and White\'s board control',
+          id: 'pattern-eval',
+          checked: patternEvalOn(),
+          change: setPatternEval
+        }, ctrl)
+      ] : []),
       /*(id => {
         const max = 5;
         return h('div.setting', [

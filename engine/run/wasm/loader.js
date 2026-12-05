@@ -211,6 +211,51 @@
     return job;
   };
 
+  // R.evalPatterns(variant) -> Promise<{windows: [{squares: [8 dense], values: [6561]}], kings: [100], bias} or null>
+  // (the Hub command "patterns": the linear value of every pattern of the 10 x 10 network, in men, for the side to move)
+  function patternsOne() {
+    if (!termsWorker) {
+      termsWorker = new EngineWorker();
+      termsWorker.postMessage('set-param name=variant value=frisian10');
+    }
+    var w = termsWorker;
+    return new Promise(function (resolve) {
+      var windows = [], kings = null, bias = null;
+      var timer = setTimeout(function () { done(null); }, 60000);
+      function done(r) {
+        clearTimeout(timer);
+        w.removeEventListener('message', onMsg);
+        resolve(r);
+      }
+      function onMsg(e) {
+        if (typeof e.data !== 'string') return;
+        if (/^error/.test(e.data)) return done(null);
+        var s = /^patterns window=(\d+) squares="([^"]*)"/.exec(e.data);
+        if (s) windows[+s[1]] = { squares: s[2].split(',').map(Number), values: null };
+        var v = /^patterns window=(\d+) values="([^"]*)"/.exec(e.data);
+        if (v && windows[+v[1]]) windows[+v[1]].values = v[2].split(',').map(Number);
+        var k = /^patterns kings values="([^"]*)"/.exec(e.data);
+        if (k) kings = k[1].split(',').map(Number);
+        var b = /^patterns bias=(\S+)/.exec(e.data);
+        if (b) bias = +b[1];
+        if (kings && bias !== null && windows.length === 9 && windows.every(function (x) { return x && x.values; })) {
+          done({ windows: windows, kings: kings, bias: bias });
+        }
+      }
+      w.addEventListener('message', onMsg);
+      w.postMessage('patterns');
+    });
+  }
+
+  R.evalPatterns = function (variant) {
+    if ((R.siteVariants[variant] || variant) !== 'frisian10' || !R.variantFiles.frisian10) {
+      return Promise.resolve(null);
+    }
+    var job = termsChain.then(patternsOne);
+    termsChain = job.catch(function () {});
+    return job;
+  };
+
   function EngineWorker() {
     if (!blobUrl) blobUrl = URL.createObjectURL(new Blob([R.workerSource], { type: 'text/javascript' }));
     var self = this;

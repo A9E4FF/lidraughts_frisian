@@ -34,6 +34,7 @@
 #include "var.hpp"
 
 void terms_command(hub::Scanner & scan); // lidraughts_frisian: pattern terms of Frisian 10 x 10 (src/terms.cpp)
+void patterns_command(hub::Scanner & scan); // lidraughts_frisian: the patterns of the 10 x 10 evaluation (src/terms.cpp)
 
 #ifdef RUN_EGDB // lidraughts_frisian: endgame database probe of the WebAssembly build (wasm/probe_wasm.cpp)
 void egdb_probe_command(hub::Scanner & scan);
@@ -345,6 +346,10 @@ static void hub_loop() {
       } else if (command == "terms") { // lidraughts_frisian: terms fen=... (Frisian 10 x 10, src/terms.cpp)
 
          terms_command(scan);
+
+      } else if (command == "patterns") { // lidraughts_frisian: patterns (Frisian 10 x 10, src/terms.cpp)
+
+         patterns_command(scan);
 
       } else if (command == "quit") {
 
