@@ -278,6 +278,13 @@
     else if (window.console) console.error(e && e.message ? e.message : e);
   };
 
+  // a data file whose download failed is tried once more after a second (dataFile drops failed loads from its cache)
+  function dataFileRetry(file) {
+    return dataFile(file).catch(function () {
+      return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(function () { return dataFile(file); });
+    });
+  }
+
   EngineWorker.prototype.post = function (line) {
     var self = this;
     var m = /^\s*set-param\s+name=variant\s+value=(\S+)/.exec(line);
@@ -285,7 +292,7 @@
     var files = filesFor(line, this.variant).filter(function (f) { return !self.sent[f]; });
     if (!files.length && !this.chain) return this.worker.postMessage(line);
     files.forEach(function (f) { self.sent[f] = true; });
-    var loads = Promise.all(files.map(dataFile));
+    var loads = Promise.all(files.map(dataFileRetry));
     var chain = (this.chain || Promise.resolve()).then(function () { return loads; }).then(function (bytes) {
       for (var i = 0; i < files.length; i++) self.worker.postMessage({ runFile: files[i], data: bytes[i] });
       self.worker.postMessage(line);
