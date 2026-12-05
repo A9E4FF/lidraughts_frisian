@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "bit.hpp"
 #include "common.hpp"
@@ -59,6 +60,8 @@ struct Terms {
    float total, pattern, material, wolf, promo, bias;   // as in the terms line
    float window[nn10::Windows];                          // pattern share of each window
    float kings;                                          // pattern share of the king rows
+   float king_share[nn10::Max_Kings];                    // pattern share of each king row (in the order of f.king)
+   int index[nn10::Windows];                             // pattern index of each window (digits in the window's square order)
    float units;                                          // pattern share of the in-unit biases
 };
 
@@ -87,6 +90,8 @@ Terms evaluate (const nn10::Net & net, uint64_t wm, uint64_t bm, uint64_t wk, ui
    }
 
    Terms t {};
+   for (int i = 0; i < nn10::Max_Kings; i++) t.king_share[i] = 0.0f;
+   for (int w = 0; w < nn10::Windows; w++) t.index[w] = f.window[w];
    t.bias = net.out_bias;
    t.material = net.mat[f.mat];
    t.wolf = net.wolf[f.wolf];
@@ -105,6 +110,7 @@ Terms evaluate (const nn10::Net & net, uint64_t wm, uint64_t bm, uint64_t wk, ui
          float f_j = cj / sj;                // shares in proportion to the pre-clip values
          for (int w = 0; w < nn10::Windows; w++) t.window[w] += f_j * win[w][j];
          t.kings += f_j * kg[j];
+         for (int i = 0; i < f.nk; i++) t.king_share[i] += f_j * net.king[f.king[i]][j];
          t.units += f_j * net.bias[j];
       }
    }
@@ -186,6 +192,41 @@ void terms_command (hub::Scanner & scan) {
          windows += format(sign * base.window[w]);
       }
       hub::write("windows values=\"" + windows + "\"");
+
+      // lidraughts_frisian (pattern list on the board): the patterns the evaluation uses in this position, with their
+      // shares (White's point of view, men) and where they stand, in absolute dense squares. Per window: the index of
+      // its pattern (digit k: 0 empty, 1 side to move, 2 the other side, on the k-th square of the window), its 8
+      // squares and the White and the Black men on them. Per king: its square, colour and share, in the order of the
+      // network's king rows (the side to move's kings first, then the others).
+      {
+         const uint64_t white_man = (turn == 0) ? wm : bm, black_man = (turn == 0) ? bm : wm;
+         auto list = [](const std::vector<int> & v) {
+            std::string out;
+            for (size_t i = 0; i < v.size(); i++) out += (i ? "," : "") + std::to_string(v[i]);
+            return out;
+         };
+         for (int w = 0; w < nn10::Windows; w++) {
+            std::vector<int> squares, white, black;
+            for (int k = 0; k < nn10::Squares; k++) {
+               int bit = nn10::window_bit(turn, w, k);
+               int d = nn10::dense_of_bit(bit);
+               if (d < 0 || d >= Dense_Size) continue;
+               squares.push_back(d);
+               if ((white_man >> bit) & 1) white.push_back(d);
+               if ((black_man >> bit) & 1) black.push_back(d);
+            }
+            hub::write("active window=" + std::to_string(w) + " index=" + std::to_string(base.index[w]) +
+                       " share=\"" + format(sign * base.window[w]) + "\" squares=\"" + list(squares) +
+                       "\" white=\"" + list(white) + "\" black=\"" + list(black) + "\"");
+         }
+         std::vector<std::pair<int, bool>> kings; // dense square, is a White king
+         for (uint64_t b = (turn == 0 ? wk : bk); b != 0; b &= b - 1) kings.push_back({nn10::dense_of_bit(__builtin_ctzll(b)), turn == 0});
+         for (uint64_t b = (turn == 0 ? bk : wk); b != 0; b &= b - 1) kings.push_back({nn10::dense_of_bit(__builtin_ctzll(b)), turn != 0});
+         for (size_t k = 0; k < kings.size() && k < size_t(nn10::Max_Kings); k++) {
+            hub::write("active king colour=" + std::string(kings[k].second ? "white" : "black") + " square=" +
+                       std::to_string(kings[k].first) + " share=\"" + format(sign * base.king_share[k]) + "\"");
+         }
+      }
 
       // control: each window's share, an eighth on each of its 8 squares, summed per square
       float square[50] = {0};

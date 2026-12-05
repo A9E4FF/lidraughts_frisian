@@ -84,6 +84,13 @@ interface PatternInfo {
   promo: number;     // men one or two steps from promotion
   bias: number;
   control: number[]; // the 50 dark squares in dense order: an eighth of each window's share, per window (men)
+  active?: ActivePatterns; // the patterns the evaluation uses in this position (renderActive; from the engine's active lines)
+}
+
+// lidraughts_frisian: the patterns in use. Dense squares are absolute (White at the bottom, as Hub numbers them).
+interface ActivePatterns {
+  windows: { index: number; share: number; squares: number[]; white: number[]; black: number[] }[];
+  kings: { colour: 'white' | 'black'; square: number; share: number }[];
 }
 const patternCache: { [fen: string]: PatternInfo | null | undefined } = {}; // null when the engine has no value
 const HEATMAP_ID = 'pattern-heatmap';
@@ -170,7 +177,7 @@ function paintHeatmap(ctrl: ParentCtrl, info: PatternInfo | null | undefined): v
 
 // the summed terms: a panel to the left of the board (not inside the engine panel, where it overlapped the header)
 const TERMS_ID = 'pattern-terms-panel';
-function paintTerms(info: PatternInfo | null | undefined): void {
+function paintTerms(info: PatternInfo | null | undefined, ctrl?: ParentCtrl): void {
   let el = document.getElementById(TERMS_ID);
   const board = document.querySelector('.analyse__board.main-board') as HTMLElement | null;
   if (!info || !board) {
@@ -205,7 +212,103 @@ function paintTerms(info: PatternInfo | null | undefined): void {
     row('Material', info.material) + row('King restriction', info.wolf) +
     row('Men near promotion', info.promo) + row('Bias', info.bias) + row('Total', info.total) +
     `</table><small>In men, from White's point of view. Each square gets an eighth of each window it lies in. Blue favours White, red Black.</small>` +
-    `<p class="pattern-links"><a href="patterns.html">All patterns used by the evaluation</a></p>`;
+    `<p class="pattern-links"><a href="patterns.html">All patterns used by the evaluation</a></p>` +
+    `<p class="pattern-links"><button type="button" class="pattern-active-btn">All Patterns Currently Used by the Evaluation</button></p>`;
+  const button = el.querySelector('.pattern-active-btn') as HTMLElement | null;
+  if (button && ctrl) button.addEventListener('click', () => showActivePatterns(info, ctrl));
+}
+
+// "All Patterns Currently Used by the Evaluation": a panel with every window pattern and king of the position, each
+// with a small board showing its squares and the men on them. Hovering a card outlines its squares on the main board.
+const ACTIVE_ID = 'pattern-active-panel';
+const ACTIVE_HIGHLIGHT_ID = 'pattern-active-highlight';
+const DARK_SQUARE = '#c9a066', LIGHT_SQUARE = '#f0dcb4', IN_PATTERN = '#f59e0b';
+
+function miniBoard(squares: number[], white: number[], black: number[], kingSquare?: number): string {
+  const cells = [];
+  for (let d = 0; d < 50; d++) {
+    const sq = denseSquare(d);
+    const inPattern = squares.indexOf(d) >= 0;
+    cells.push(`<rect x="${sq.col * 10}" y="${sq.row * 10}" width="10" height="10" fill="${inPattern ? IN_PATTERN : DARK_SQUARE}"/>`);
+  }
+  for (let d = 0; d < 50; d++) {
+    const sq = denseSquare(d);
+    const cx = sq.col * 10 + 5, cy = sq.row * 10 + 5;
+    if (white.indexOf(d) >= 0) cells.push(`<circle cx="${cx}" cy="${cy}" r="3.6" fill="#fff" stroke="#222" stroke-width="0.8"/>`);
+    if (black.indexOf(d) >= 0) cells.push(`<circle cx="${cx}" cy="${cy}" r="3.6" fill="#222" stroke="#000" stroke-width="0.8"/>`);
+    if (kingSquare === d) cells.push(`<circle cx="${cx}" cy="${cy}" r="4.4" fill="none" stroke="#dc2626" stroke-width="1.4"/>`);
+  }
+  // the board's light squares show between the dark ones
+  return `<svg viewBox="0 0 100 100" width="120" height="120" style="display:block;background:${LIGHT_SQUARE};border:1px solid #888">${cells.join('')}</svg>`;
+}
+
+function squaresName(d: number): string {
+  return denseSquare(d).name;
+}
+
+// the outline of some squares on the main board (under the pieces, like the heatmap); null removes it
+function highlightOnBoard(squares: number[] | null, ctrl: ParentCtrl | undefined): void {
+  const board = document.querySelector('.analyse__board.main-board cg-board') as HTMLElement | null;
+  if (!board) return;
+  let el = board.querySelector('#' + ACTIVE_HIGHLIGHT_ID) as HTMLElement | null;
+  if (!squares || !squares.length) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = ACTIVE_HIGHLIGHT_ID;
+    el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;';
+    board.insertBefore(el, board.firstChild);
+  }
+  const flip = !!ctrl && ctrl.getOrientation() === 'black';
+  el.innerHTML = squares.map(d => {
+    const sq = denseSquare(d);
+    const x = flip ? 9 - sq.col : sq.col, y = flip ? 9 - sq.row : sq.row;
+    return `<i style="position:absolute;left:${x * 10}%;top:${y * 10}%;width:10%;height:10%;box-sizing:border-box;` +
+      `border:3px solid rgba(245,158,11,.95);background:rgba(245,158,11,.35);"></i>`;
+  }).join('');
+}
+
+function showActivePatterns(info: PatternInfo | null | undefined, ctrl: ParentCtrl): void {
+  const active = info && info.active;
+  let el = document.getElementById(ACTIVE_ID);
+  if (el) el.remove();
+  if (!active) return;
+  el = document.createElement('div');
+  el.id = ACTIVE_ID;
+  el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;width:min(620px,94vw);' +
+    'max-height:84vh;overflow:auto;background:#fff;border:1px solid #bbb;border-radius:6px;padding:12px;' +
+    'box-shadow:0 4px 18px rgba(0,0,0,.3);font-size:13px;color:#222;';
+  const card = (title: string, board: string, squares: number[], text: string) =>
+    `<div class="pattern-card" data-squares="${squares.join(',')}" style="border:1px solid #ddd;border-radius:4px;padding:6px;` +
+    `display:flex;flex-direction:column;gap:4px;">${board}<strong>${title}</strong><small>${text}</small></div>`;
+  const signed = (v: number) => (v > 0 ? '+' : '') + v.toFixed(2);
+  const windows = active.windows.map((w, i) => {
+    if (!w) return '';
+    return card(`Window ${i + 1}`, miniBoard(w.squares, w.white, w.black), w.squares,
+      `Pattern ${w.index}, ${signed(w.share)} men. Squares ${w.squares.map(squaresName).join(' ')}.`);
+  }).join('');
+  const kings = active.kings.map(k => card(`${k.colour === 'white' ? 'White' : 'Black'} king`,
+    miniBoard([k.square], k.colour === 'white' ? [k.square] : [], k.colour === 'black' ? [k.square] : [], k.square), [k.square],
+    `${squaresName(k.square)}, ${signed(k.share)} men.`)).join('');
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">` +
+    `<strong>All Patterns Currently Used by the Evaluation</strong>` +
+    `<button type="button" class="pattern-active-close" style="cursor:pointer;">Close</button></div>` +
+    `<p style="margin:0 0 8px;color:#555;">Windows of 8 dark squares with the men on them; the shares are in men, from White's point of view. ` +
+    `Hover a card to outline its squares on the board. Amber squares belong to the pattern; a red ring marks a king.</p>` +
+    `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;">${windows}${kings}</div>`;
+  document.body.appendChild(el);
+  const close = () => {
+    highlightOnBoard(null, ctrl);
+    el!.remove();
+  };
+  (el.querySelector('.pattern-active-close') as HTMLElement).addEventListener('click', close);
+  el.querySelectorAll('.pattern-card').forEach(c => {
+    const squares = (c.getAttribute('data-squares') || '').split(',').filter(x => x.length).map(Number);
+    c.addEventListener('mouseenter', () => highlightOnBoard(squares, ctrl));
+    c.addEventListener('mouseleave', () => highlightOnBoard(null, ctrl));
+  });
 }
 
 // White's share of the board control: the positive square values over all square values, 0 to 1 (0.5 when the
@@ -245,7 +348,7 @@ function patternPanel(instance: CevalCtrl, ctrl: ParentCtrl): undefined {
   }
   const info = patternInfo(instance, ctrl.getNode().fen);
   paintHeatmap(ctrl, info);
-  paintTerms(info);
+  paintTerms(info, ctrl);
   return undefined;
 }
 
