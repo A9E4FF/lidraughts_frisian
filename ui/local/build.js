@@ -111,6 +111,13 @@ const pages = [{
   bundles: [bundle('lidraughts.deps.js'), bundle('lidraughts.site.js'), 'draughts-rules.min.js', bundle('lidraughts.round.js')],
   local: ['common.js', 'start.js', 'play.js'],
   engine: true
+}, {
+  // the pattern list of the 10 x 10 evaluation (ui/local/src/patterns.js): the engine's patterns, no site bundles
+  name: 'patterns.html',
+  template: 'patterns.html',
+  bundles: [],
+  local: ['patterns.js'],
+  engine: true
 }];
 // the production bundles have no deps file: site.min contains them
 for (const page of pages) {

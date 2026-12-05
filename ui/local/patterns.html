@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Pattern list of the Frisian 10 x 10 evaluation, assembled by ui/local/build.js. Open this file from disk. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dbd7d1">
+<title>Patterns of the 10 x 10 evaluation</title>
+<link href="assets/css/site.{{theme}}.{{cssMode}}.css" type="text/css" rel="stylesheet">
+<style>
+  .pattern-list { max-width: 960px; margin: 0 auto; padding: 16px; }
+  .pattern-list table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 16px; }
+  .pattern-list th, .pattern-list td { padding: 4px 8px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+  .pattern-list td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pattern-list .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .pattern-list .note { color: #555; font-size: 13px; }
+  .pattern-list .own { color: #1d4ed8; }
+  .pattern-list .opp { color: #b91c1c; }
+</style>
+</head>
+<body class="{{theme}} maple coords-out" {{devAttr}}data-sound-set="standard" data-asset-url="" data-asset-version="local" data-theme="{{theme}}">
+<header id="top">
+  <div class="site-title-nav">
+    <h1 class="site-title"><a href="index.html">lidraughts<span>.local</span></a></h1>
+  </div>
+  <div class="site-buttons"></div>
+</header>
+<main class="pattern-list">
+  <h1>Patterns used by the 10 x 10 evaluation</h1>
+  <p class="note">
+    rún's Frisian 10 x 10 network scores a position with 9 overlapping 4 x 4 windows of dark squares, each square empty,
+    an own man or an opponent man, and with the kings. Every pattern has a vector; the vectors are summed and clipped to
+    0 to 1, and the network turns them into the score. The values below are each pattern's linear contribution in men
+    (its vector times the network's output weights, before the clip), for the side to move, which the network calls
+    "own". Positive values favour the side to move.
+  </p>
+  <p id="pattern-status" class="note">Loading the patterns of rún...</p>
+  <section id="pattern-summary" hidden>
+    <h2>Windows</h2>
+    <table>
+      <thead><tr><th>Window</th><th>Squares, in the order of the pattern digits</th><th class="num">Patterns</th></tr></thead>
+      <tbody id="window-rows"></tbody>
+    </table>
+    <p class="note" id="bias-line"></p>
+  </section>
+  <section id="window-section" hidden>
+    <h2>Patterns of one window</h2>
+    <div class="controls">
+      <label>Window <select id="window-pick"></select></label>
+      <label>Sort <select id="sort-pick">
+        <option value="desc">value, high to low</option>
+        <option value="asc">value, low to high</option>
+        <option value="order">pattern order</option>
+      </select></label>
+      <span class="note" id="window-count"></span>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Own men (side to move)</th><th>Opponent men</th><th class="num">Value in men</th></tr></thead>
+      <tbody id="pattern-rows"></tbody>
+    </table>
+    <button type="button" id="more-rows">Show 300 more</button>
+  </section>
+  <section id="king-section" hidden>
+    <h2>King patterns</h2>
+    <p class="note">One pattern per square: own king (side to move) or opponent king on that square.</p>
+    <table>
+      <thead><tr><th>Square</th><th>Own king</th><th>Opponent king</th></tr></thead>
+      <tbody id="king-rows"></tbody>
+    </table>
+  </section>
+  <p><a href="index.html">Back to the analysis board</a></p>
+</main>
+{{scripts}}
+</body>
+</html>

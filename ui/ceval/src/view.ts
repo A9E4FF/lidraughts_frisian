@@ -69,8 +69,10 @@ function endgameInfo(instance: CevalCtrl, fen: string): VNode | undefined {
 }
 
 // local site, Frisian 10 x 10 (rún's pattern terms, engine/run/src/terms.cpp, RunEngine.evalTerms): a heatmap of which
-// side the pattern terms favour on each square, and the sum of the pattern terms. A "Patterns" link under the engine
-// lines turns both on and off; the terms of a position are fetched once, then the board is redrawn.
+// side the pattern terms favour on each square, and the sum of the pattern terms. Two switches in the analysis settings
+// menu turn them on and off: "Pattern Display" (the heatmap and the terms panel) and "Pattern Eval Score" (the pattern
+// sum alone under the engine lines, with White's board control). The terms of a position are fetched once, then the
+// board is redrawn.
 interface PatternInfo {
   total: number;
   pattern: number;   // the summed-vector term, split below
@@ -90,8 +92,25 @@ function patternsSupported(instance: CevalCtrl): boolean {
   return !!window.RunEngine && !!window.RunEngine.evalTerms && instance.variant.key === 'frisian';
 }
 
-function patternsOn(): boolean {
+// the analysis settings switches (ui/analyse actionMenu) use these
+export function patternSettingsAvailable(instance: CevalCtrl): boolean {
+  return patternsSupported(instance);
+}
+
+export function patternDisplayOn(): boolean {
   return window.lidraughts.storage.makeBoolean('frisian.patterns').get();
+}
+
+export function patternEvalOn(): boolean {
+  return window.lidraughts.storage.makeBoolean('frisian.patternEval').get();
+}
+
+export function setPatternDisplay(on: boolean): void {
+  window.lidraughts.storage.makeBoolean('frisian.patterns').set(on);
+}
+
+export function setPatternEval(on: boolean): void {
+  window.lidraughts.storage.makeBoolean('frisian.patternEval').set(on);
 }
 
 function patternInfo(instance: CevalCtrl, fen: string): PatternInfo | null | undefined {
@@ -177,33 +196,49 @@ function paintTerms(info: PatternInfo | null | undefined): void {
     'z-index:50;background:#fff;border:1px solid #ccc;border-radius:4px;padding:8px;box-shadow:0 2px 6px rgba(0,0,0,.2);font-size:13px;';
   const row = (name: string, v: number) => `<tr><th>${name}</th><td>${(v > 0 ? '+' : '') + v.toFixed(2)}</td></tr>`;
   const windows = info.windows.map((v, w) => row('Window ' + (w + 1), v)).join('');
-  el.innerHTML = `<table class="slist" style="width:100%"><tr><th colspan="2">Pattern term, split</th></tr>` +
+  el.innerHTML = `<table class="slist" style="width:100%"><tr><th colspan="2">White's board control</th></tr>` +
+    `<tr><th>Share 0 to 1</th><td>${boardControl(info.control).toFixed(2)}</td></tr>` +
+    `<tr><th colspan="2">Pattern term, split</th></tr>` +
     windows + row('Kings', info.kings) + row('Bias in units', info.units) +
     row('Pattern sum', info.pattern) +
     `<tr><th colspan="2">Other terms</th></tr>` +
     row('Material', info.material) + row('King restriction', info.wolf) +
     row('Men near promotion', info.promo) + row('Bias', info.bias) + row('Total', info.total) +
-    `</table><small>In men, from White's point of view. Each square gets an eighth of each window it lies in. Blue favours White, red Black.</small>`;
+    `</table><small>In men, from White's point of view. Each square gets an eighth of each window it lies in. Blue favours White, red Black.</small>` +
+    `<p class="pattern-links"><a href="patterns.html">All patterns used by the evaluation</a></p>`;
 }
 
-function patternToggle(instance: CevalCtrl): VNode | undefined {
-  if (!patternsSupported(instance) || !instance.enabled()) return;
-  const on = patternsOn();
-  return h('a.show-patterns', {
-    class: { active: on },
-    attrs: { title: 'Pattern heatmap and terms (rún)' },
-    hook: {
-      insert: vnode => (vnode.elm as HTMLElement).addEventListener('click', () => {
-        window.lidraughts.storage.makeBoolean('frisian.patterns').set(!on);
-        instance.redraw();
-      })
+// White's share of the board control: the positive square values over all square values, 0 to 1 (0.5 when the
+// position has no square values). 0 = every square favours Black, 0.5 = even, 1 = every square favours White.
+export function boardControl(control: number[]): number {
+  let white = 0, all = 0;
+  for (const v of control) {
+    if (v > 0) white += v;
+    all += Math.abs(v);
+  }
+  return all > 0 ? white / all : 0.5;
+}
+
+// "Pattern Eval Score": the summed pattern term alone, in men from White's point of view, and White's board control
+function patternEvalLine(instance: CevalCtrl, ctrl: ParentCtrl): VNode | undefined {
+  if (!patternSettingsAvailable(instance) || !instance.enabled() || !patternEvalOn()) return undefined;
+  const info = patternInfo(instance, ctrl.getNode().fen);
+  if (!info) return undefined;
+  const sign = info.pattern > 0 ? '+' : '';
+  return h('div.pattern-eval', {
+    attrs: {
+      title: 'Pattern eval: only the summed pattern terms (no material, king, promotion or bias), in men, from White\'s point of view. ' +
+        'White\'s board control: the positive square values of the heatmap over all square values, from 0 (none) to 1 (all), 0.5 = even.'
     }
-  }, 'Patterns');
+  }, [
+    h('span.pattern-eval-score', 'Pattern eval ' + sign + info.pattern.toFixed(2)),
+    h('span.pattern-eval-control', ' · White controls ' + boardControl(info.control).toFixed(2))
+  ]);
 }
 
 // the heatmap and the summed terms of the current position (renderCeval paints them; nothing if off)
 function patternPanel(instance: CevalCtrl, ctrl: ParentCtrl): undefined {
-  if (!patternsSupported(instance) || !instance.enabled() || !patternsOn()) {
+  if (!patternsSupported(instance) || !instance.enabled() || !patternDisplayOn()) {
     paintHeatmap(ctrl, null);
     paintTerms(null);
     return undefined;
@@ -363,7 +398,7 @@ export function renderCeval(ctrl: ParentCtrl): VNode | undefined {
     progressBar,
     ...body,
     threatButton(ctrl),
-    patternToggle(instance),
+    patternEvalLine(instance, ctrl),
     patternPanel(instance, ctrl),
     switchButton
   ]);

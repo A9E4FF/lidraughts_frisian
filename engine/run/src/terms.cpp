@@ -208,3 +208,56 @@ void terms_command (hub::Scanner & scan) {
       hub::error("terms: bad position");
    }
 }
+
+// lidraughts_frisian: Hub command "patterns" (no input): the patterns the 10 x 10 evaluation uses, for the pattern list
+// page (ui/local/patterns.html). Answers, for each of the 9 windows, two lines:
+//   patterns window=<w> squares="<8 dense squares>"   the window's squares in the order of the pattern digits
+//   patterns window=<w> values="<6561 numbers>"       for every configuration (digit k: 0 empty, 1 own man, 2 opponent
+//                                                     man, on square k): out . table[w][config], in men
+// then patterns kings values="<100 numbers>" (own king 0..49, opponent king 50..99, the same way) and patterns bias=<x>.
+// "own" is the side to move. The values are linear: the network's clip is not applied, so they are not the exact share
+// of a pattern in one evaluation; the exact split is the terms command.
+void patterns_command(hub::Scanner & scan) {
+
+   (void) scan;
+
+   if (var::Variant != var::Frisian || var::Board_Size != 10) {
+      hub::error("patterns: only Frisian 10 x 10");
+      return;
+   }
+
+   nn10::Net * net = net10();
+   if (net == nullptr) {
+      hub::error("patterns: network not loaded");
+      return;
+   }
+
+   for (int w = 0; w < nn10::Windows; w++) {
+
+      std::string squares;
+      for (int k = 0; k < nn10::Squares; k++) {
+         if (k > 0) squares += ",";
+         squares += std::to_string(nn10::dense_of_bit(nn10::window_bit(0, w, k)));
+      }
+      hub::write("patterns window=" + std::to_string(w) + " squares=\"" + squares + "\"");
+
+      std::string values;
+      for (int c = 0; c < nn10::Configs; c++) {
+         float v = 0.0f;
+         for (int j = 0; j < nn10::H; j++) v += net->out[j] * net->table[w][c][j];
+         if (c > 0) values += ",";
+         values += format(v);
+      }
+      hub::write("patterns window=" + std::to_string(w) + " values=\"" + values + "\"");
+   }
+
+   std::string kings;
+   for (int r = 0; r < nn10::KingRows; r++) {
+      float v = 0.0f;
+      for (int j = 0; j < nn10::H; j++) v += net->out[j] * net->king[r][j];
+      if (r > 0) kings += ",";
+      kings += format(v);
+   }
+   hub::write("patterns kings values=\"" + kings + "\"");
+   hub::write("patterns bias=" + format(net->out_bias));
+}
