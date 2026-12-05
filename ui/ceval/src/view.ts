@@ -164,9 +164,16 @@ function paintTerms(info: PatternInfo | null | undefined): void {
     el.className = 'pattern-terms';
     document.body.appendChild(el);
   }
+  // absolute position in the page (it scrolls with the board); beside the board's left edge, or hidden when there is
+  // no room there, so it never covers the board
   const rect = board.getBoundingClientRect();
-  const width = 240;
-  el.style.cssText = `position:fixed;top:${Math.max(8, rect.top)}px;left:${Math.max(8, rect.left - width - 16)}px;width:${width}px;` +
+  const width = 240, gap = 16, margin = 8;
+  const left = rect.left + window.scrollX - width - gap;
+  if (left < margin) {
+    el.style.display = 'none';
+    return;
+  }
+  el.style.cssText = `position:absolute;top:${rect.top + window.scrollY}px;left:${left}px;width:${width}px;` +
     'z-index:50;background:#fff;border:1px solid #ccc;border-radius:4px;padding:8px;box-shadow:0 2px 6px rgba(0,0,0,.2);font-size:13px;';
   const row = (name: string, v: number) => `<tr><th>${name}</th><td>${(v > 0 ? '+' : '') + v.toFixed(2)}</td></tr>`;
   const windows = info.windows.map((v, w) => row('Window ' + (w + 1), v)).join('');
