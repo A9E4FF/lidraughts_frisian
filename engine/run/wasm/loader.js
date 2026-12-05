@@ -168,6 +168,11 @@
   // in men from White's point of view. Runs in a worker of its own (the analysis worker may be searching).
   var termsWorker = null, termsChain = Promise.resolve();
 
+  // "1,5,40" -> [1, 5, 40]; "" -> []
+  function nums(s) {
+    return s.length ? s.split(',').map(Number) : [];
+  }
+
   function termsOne(fen) {
     if (!termsWorker) {
       termsWorker = new EngineWorker();
@@ -175,7 +180,7 @@
     }
     var w = termsWorker;
     return new Promise(function (resolve) {
-      var terms = null, control = null, windows = null;
+      var terms = null, control = null, windows = null, active = { windows: [], kings: [] };
       var timer = setTimeout(function () { done(null); }, 20000);
       function done(r) {
         clearTimeout(timer);
@@ -189,11 +194,16 @@
         if (t) terms = { total: +t[1], pattern: +t[2], material: +t[3], wolf: +t[4], promo: +t[5], bias: +t[6], kings: +t[7], units: +t[8] };
         var win = /^windows values="([^"]*)"/.exec(e.data);
         if (win) windows = win[1].split(',').map(Number);
+        var a = /^active window=(\d+) index=(\d+) share="([^"]*)" squares="([^"]*)" white="([^"]*)" black="([^"]*)"/.exec(e.data);
+        if (a) active.windows[+a[1]] = { index: +a[2], share: +a[3], squares: nums(a[4]), white: nums(a[5]), black: nums(a[6]) };
+        var k = /^active king colour=(white|black) square=(\d+) share="([^"]*)"/.exec(e.data);
+        if (k) active.kings.push({ colour: k[1], square: +k[2], share: +k[3] });
         var c = /^control values="([^"]*)"/.exec(e.data);
         if (c) control = c[1].split(',').map(Number);
         if (terms && windows && control) {
           terms.windows = windows;
           terms.control = control;
+          terms.active = active;
           done(terms);
         }
       }
@@ -278,6 +288,13 @@
     else if (window.console) console.error(e && e.message ? e.message : e);
   };
 
+  // a data file whose download failed is tried once more after a second (dataFile drops failed loads from its cache)
+  function dataFileRetry(file) {
+    return dataFile(file).catch(function () {
+      return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(function () { return dataFile(file); });
+    });
+  }
+
   EngineWorker.prototype.post = function (line) {
     var self = this;
     var m = /^\s*set-param\s+name=variant\s+value=(\S+)/.exec(line);
@@ -285,7 +302,7 @@
     var files = filesFor(line, this.variant).filter(function (f) { return !self.sent[f]; });
     if (!files.length && !this.chain) return this.worker.postMessage(line);
     files.forEach(function (f) { self.sent[f] = true; });
-    var loads = Promise.all(files.map(dataFile));
+    var loads = Promise.all(files.map(dataFileRetry));
     var chain = (this.chain || Promise.resolve()).then(function () { return loads; }).then(function (bytes) {
       for (var i = 0; i < files.length; i++) self.worker.postMessage({ runFile: files[i], data: bytes[i] });
       self.worker.postMessage(line);
