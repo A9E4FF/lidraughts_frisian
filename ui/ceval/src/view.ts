@@ -110,11 +110,22 @@ function denseSquare(d: number): { col: number; row: number; name: string } {
   return { col, row, name: 'abcdefghij'.charAt(col) + rank };
 }
 
-// the heatmap is drawn over the analysis board (cg-wrap, White at the bottom unless the board is turned round)
+// the heatmap colours the dark squares themselves: opaque tiles inside cg-board, under the pieces. Blue favours White,
+// red favours Black; the colour is blended from the board's own tone by how far the terms favour a side.
+const NEUTRAL = [214, 160, 102];
+const WHITE_TONE = [29, 78, 216];   // blue
+const BLACK_TONE = [185, 28, 28];   // red
+function tileColour(v: number): string {
+  const tone = v >= 0 ? WHITE_TONE : BLACK_TONE;
+  const t = Math.min(1, Math.abs(v) / 2);
+  const c = NEUTRAL.map((n, i) => Math.round(n + (tone[i] - n) * t));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
 function paintHeatmap(ctrl: ParentCtrl, info: PatternInfo | null | undefined): void {
-  const wrap = document.querySelector('.analyse__board.main-board .cg-wrap') as HTMLElement | null;
-  if (!wrap) return;
-  let el = wrap.querySelector('#' + HEATMAP_ID) as HTMLElement | null;
+  const board = document.querySelector('.analyse__board.main-board cg-board') as HTMLElement | null;
+  if (!board) return;
+  let el = board.querySelector('#' + HEATMAP_ID) as HTMLElement | null;
   if (!info) {
     if (el) el.remove();
     return;
@@ -122,17 +133,42 @@ function paintHeatmap(ctrl: ParentCtrl, info: PatternInfo | null | undefined): v
   if (!el) {
     el = document.createElement('div');
     el.id = HEATMAP_ID;
-    el.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:3;';
-    wrap.appendChild(el);
+    el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;';
+    board.insertBefore(el, board.firstChild); // first child: painted under the pieces
   }
   const flip = ctrl.getOrientation() === 'black';
   el.innerHTML = info.control.map((v, d) => {
     const sq = denseSquare(d);
     const x = flip ? 9 - sq.col : sq.col, y = flip ? 9 - sq.row : sq.row;
-    const alpha = Math.min(0.6, Math.abs(v) * 0.25).toFixed(2);
-    const colour = v >= 0 ? `rgba(30,120,255,${alpha})` : `rgba(230,60,40,${alpha})`;
-    return `<i title="${sq.name}: ${(v > 0 ? '+' : '') + v.toFixed(2)}" style="position:absolute;left:${x * 10}%;top:${y * 10}%;width:10%;height:10%;background:${colour}"></i>`;
+    return `<i title="${sq.name}: ${(v > 0 ? '+' : '') + v.toFixed(2)}" style="position:absolute;left:${x * 10}%;top:${y * 10}%;width:10%;height:10%;background:${tileColour(v)};"></i>`;
   }).join('');
+}
+
+// the summed terms: a panel to the left of the board (not inside the engine panel, where it overlapped the header)
+const TERMS_ID = 'pattern-terms-panel';
+function paintTerms(info: PatternInfo | null | undefined): void {
+  let el = document.getElementById(TERMS_ID);
+  const board = document.querySelector('.analyse__board.main-board') as HTMLElement | null;
+  if (!info || !board) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = TERMS_ID;
+    el.className = 'pattern-terms';
+    document.body.appendChild(el);
+  }
+  const rect = board.getBoundingClientRect();
+  const width = 240;
+  el.style.cssText = `position:fixed;top:${Math.max(8, rect.top)}px;left:${Math.max(8, rect.left - width - 16)}px;width:${width}px;` +
+    'z-index:50;background:#fff;border:1px solid #ccc;border-radius:4px;padding:8px;box-shadow:0 2px 6px rgba(0,0,0,.2);font-size:13px;';
+  const row = (name: string, v: number) => `<tr><th>${name}</th><td>${(v > 0 ? '+' : '') + v.toFixed(2)}</td></tr>`;
+  el.innerHTML = `<table class="slist" style="width:100%">` +
+    row('Pattern terms (sum)', info.pattern) + row('Material', info.material) +
+    row('King restriction', info.wolf) + row('Men near promotion', info.promo) +
+    row('Bias', info.bias) + row('Total', info.total) +
+    `</table><small>In men, from White's point of view. Blue squares favour White, red squares Black.</small>`;
 }
 
 function patternToggle(instance: CevalCtrl): VNode | undefined {
@@ -150,27 +186,17 @@ function patternToggle(instance: CevalCtrl): VNode | undefined {
   }, 'Patterns');
 }
 
-// the heatmap and the summed terms of the current position (renderCeval draws them; nothing if off)
-function patternPanel(instance: CevalCtrl, ctrl: ParentCtrl): VNode | undefined {
+// the heatmap and the summed terms of the current position (renderCeval paints them; nothing if off)
+function patternPanel(instance: CevalCtrl, ctrl: ParentCtrl): undefined {
   if (!patternsSupported(instance) || !instance.enabled() || !patternsOn()) {
     paintHeatmap(ctrl, null);
-    return;
+    paintTerms(null);
+    return undefined;
   }
   const info = patternInfo(instance, ctrl.getNode().fen);
   paintHeatmap(ctrl, info);
-  if (!info) return undefined;
-  const row = (name: string, v: number) => h('tr', [h('th', name), h('td', (v > 0 ? '+' : '') + v.toFixed(2))]);
-  return h('div.pattern-terms', [
-    h('table.slist', [
-      row('Pattern terms (sum)', info.pattern),
-      row('Material', info.material),
-      row('King restriction', info.wolf),
-      row('Men near promotion', info.promo),
-      row('Bias', info.bias),
-      row('Total', info.total)
-    ]),
-    h('small', 'In men, from White\'s point of view. Blue squares favour White, red squares Black.')
-  ]);
+  paintTerms(info);
+  return undefined;
 }
 
 function threatButton(ctrl: ParentCtrl): VNode | null {
