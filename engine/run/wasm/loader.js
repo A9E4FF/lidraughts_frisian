@@ -163,7 +163,8 @@
   };
 
   // ---- pattern terms (Frisian 10 x 10; engine/run/src/terms.cpp, the Hub command "terms") -------------------------
-  // R.evalTerms(variant, fen) -> Promise<{total, pattern, material, wolf, promo, bias, control: [50 numbers]}> or null,
+  // R.evalTerms(variant, fen) -> Promise<{total, pattern, material, wolf, promo, bias, kings, units, windows: [9], control: [50]}>
+  // or null,
   // in men from White's point of view. Runs in a worker of its own (the analysis worker may be searching).
   var termsWorker = null, termsChain = Promise.resolve();
 
@@ -174,7 +175,7 @@
     }
     var w = termsWorker;
     return new Promise(function (resolve) {
-      var terms = null, control = null;
+      var terms = null, control = null, windows = null;
       var timer = setTimeout(function () { done(null); }, 20000);
       function done(r) {
         clearTimeout(timer);
@@ -184,11 +185,14 @@
       function onMsg(e) {
         if (typeof e.data !== 'string') return;
         if (/^error/.test(e.data)) return done(null);
-        var t = /^terms total=(\S+) pattern=(\S+) material=(\S+) wolf=(\S+) promo=(\S+) bias=(\S+)/.exec(e.data);
-        if (t) terms = { total: +t[1], pattern: +t[2], material: +t[3], wolf: +t[4], promo: +t[5], bias: +t[6] };
+        var t = /^terms total=(\S+) pattern=(\S+) material=(\S+) wolf=(\S+) promo=(\S+) bias=(\S+) kings=(\S+) units=(\S+)/.exec(e.data);
+        if (t) terms = { total: +t[1], pattern: +t[2], material: +t[3], wolf: +t[4], promo: +t[5], bias: +t[6], kings: +t[7], units: +t[8] };
+        var win = /^windows values="([^"]*)"/.exec(e.data);
+        if (win) windows = win[1].split(',').map(Number);
         var c = /^control values="([^"]*)"/.exec(e.data);
         if (c) control = c[1].split(',').map(Number);
-        if (terms && control) {
+        if (terms && windows && control) {
+          terms.windows = windows;
           terms.control = control;
           done(terms);
         }

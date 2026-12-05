@@ -342,4 +342,8 @@ bool net_load_mob(Net & net, Mobility & mob, const std::string & file_name, std:
    return ok;
 }
 
+// lidraughts_frisian: window geometry for the pattern split (terms.cpp). Valid after init().
+int window_bit (int turn, int w, int k) { return Bit_Pos[turn][w][k]; }
+int dense_of_bit (int bit) { return Dense[bit]; }
+
 } // namespace nn10

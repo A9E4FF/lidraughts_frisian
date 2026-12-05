@@ -1,17 +1,21 @@
 // lidraughts_frisian: Hub command "terms" for the pattern visualisation of the local analysis board (not part of
 // upstream rún). Frisian 10 x 10 only: it reads the pattern and evaluation terms of the 10 x 10 network
-// (nnet10, data/eval_frisian10.net) and the control of every square.
+// (nnet10, data/eval_frisian10.net).
 //
 //   terms fen=W:W18,K22:B1
 //
-// answers two lines. Values are in men, from White's point of view (positive = good for White):
-//   terms total=<x> pattern=<x> material=<x> wolf=<x> promo=<x> bias=<x>
+// answers three lines. Values are in men, from White's point of view (positive = good for White):
+//   terms total=<x> pattern=<x> material=<x> wolf=<x> promo=<x> bias=<x> kings=<x> units=<x>
+//   windows values="<9 numbers>"
 //   control values="<50 numbers>"
-// total is the network's score (the sum of the other terms); pattern is the summed-vector term (the 9 window tables
-// and the king table, through the non-linear layer): sum over the output units of out[j] * clip(S[j], 0, 1).
+// total is the network's score: the sum of the other terms. The pattern term is the summed-vector term, the sum over the
+// 32 output units of out[j] * clip(S[j], 0, 1), where S[j] = bias[j] + the 9 window rows + the king rows.
+// That term is split linearly: every unit's output is shared among its parts in proportion to their pre-clip values
+// (window w gets out[j] * clip(S[j]) * row_w[j] / S[j]). So the 9 window shares, the king share and the in-unit bias
+// share (units) add up exactly to the pattern term.
 // control gives, for every dark square in dense order (1..50, row by row from the top, as Hub numbers them), the
-// pattern term when a White man stands on it minus the pattern term when a Black man stands on it (material, wolf and
-// promotion terms left out, they count men and would add the same offset everywhere). Positive: White controls it.
+// eighth of each window's share, summed over the windows the square lies in. Positive: the square is in the windows
+// that favour White.
 // Errors: "error message=..." (not Frisian 10 x 10, bad position, network not loaded).
 
 #include <cstdio>
@@ -52,7 +56,10 @@ int count_bits (uint64_t b) {
 
 // the score terms of one position (sparse Scan bit masks, side to move), in men from the side to move
 struct Terms {
-   float total, pattern, material, wolf, promo, bias;
+   float total, pattern, material, wolf, promo, bias;   // as in the terms line
+   float window[nn10::Windows];                          // pattern share of each window
+   float kings;                                          // pattern share of the king rows
+   float units;                                          // pattern share of the in-unit biases
 };
 
 Terms evaluate (const nn10::Net & net, uint64_t wm, uint64_t bm, uint64_t wk, uint64_t bk, int turn) {
@@ -66,18 +73,17 @@ Terms evaluate (const nn10::Net & net, uint64_t wm, uint64_t bm, uint64_t wk, ui
    nn10::Features f;
    nn10::extract(p, f);
 
-   // the same sum as Net::forward, split by term
-   float s[nn10::H];
-   for (int j = 0; j < nn10::H; j++) s[j] = net.bias[j];
-
+   // the rows that are summed before the clip, kept apart: one per window, the king rows together
+   float win[nn10::Windows][nn10::H];
+   float kg[nn10::H];
    for (int w = 0; w < nn10::Windows; w++) {
       const float * row = net.table[w][f.window[w]];
-      for (int j = 0; j < nn10::H; j++) s[j] += row[j];
+      for (int j = 0; j < nn10::H; j++) win[w][j] = row[j];
    }
-
+   for (int j = 0; j < nn10::H; j++) kg[j] = 0.0f;
    for (int i = 0; i < f.nk; i++) {
       const float * row = net.king[f.king[i]];
-      for (int j = 0; j < nn10::H; j++) s[j] += row[j];
+      for (int j = 0; j < nn10::H; j++) kg[j] += row[j];
    }
 
    Terms t {};
@@ -87,8 +93,20 @@ Terms evaluate (const nn10::Net & net, uint64_t wm, uint64_t bm, uint64_t wk, ui
    for (int i = 0; i < f.np; i++) t.promo += net.promo[f.promo[i]];
 
    for (int j = 0; j < nn10::H; j++) {
-      float a = s[j] < 0.0f ? 0.0f : (s[j] > 1.0f ? 1.0f : s[j]);
-      t.pattern += net.out[j] * a;
+
+      float sj = net.bias[j] + kg[j];
+      for (int w = 0; w < nn10::Windows; w++) sj += win[w][j];
+
+      float a = sj < 0.0f ? 0.0f : (sj > 1.0f ? 1.0f : sj);
+      float cj = net.out[j] * a;             // the unit's output, its share of the pattern term
+      t.pattern += cj;
+
+      if (sj != 0.0f) {                      // a unit with S = 0 has a = 0: nothing to share
+         float f_j = cj / sj;                // shares in proportion to the pre-clip values
+         for (int w = 0; w < nn10::Windows; w++) t.window[w] += f_j * win[w][j];
+         t.kings += f_j * kg[j];
+         t.units += f_j * net.bias[j];
+      }
    }
 
    t.total = net.forward(f);
@@ -158,21 +176,30 @@ void terms_command (hub::Scanner & scan) {
       hub::add_pair(line, "wolf", std::string(format(sign * base.wolf)));
       hub::add_pair(line, "promo", std::string(format(sign * base.promo)));
       hub::add_pair(line, "bias", std::string(format(sign * base.bias)));
+      hub::add_pair(line, "kings", std::string(format(sign * base.kings)));
+      hub::add_pair(line, "units", std::string(format(sign * base.units)));
       hub::write(line);
 
-      // control: pattern term with a White man on the square minus the one with a Black man on it (other pieces stay)
+      std::string windows;
+      for (int w = 0; w < nn10::Windows; w++) {
+         if (w > 0) windows += ",";
+         windows += format(sign * base.window[w]);
+      }
+      hub::write("windows values=\"" + windows + "\"");
+
+      // control: each window's share, an eighth on each of its 8 squares, summed per square
+      float square[50] = {0};
+      for (int w = 0; w < nn10::Windows; w++) {
+         for (int k = 0; k < 8; k++) {
+            int d = nn10::dense_of_bit(nn10::window_bit(turn, w, k));
+            if (d >= 0 && d < Dense_Size) square[d] += base.window[w] / 8.0f;
+         }
+      }
+
       std::string values;
-
       for (int d = 0; d < Dense_Size; d++) {
-
-         const uint64_t bit = uint64_t(1) << nn10::bit_of_dense(d);
-         const uint64_t clear_wm = wm & ~bit, clear_bm = bm & ~bit, clear_wk = wk & ~bit, clear_bk = bk & ~bit;
-
-         Terms as_white = evaluate(*net, clear_wm | bit, clear_bm, clear_wk, clear_bk, turn);
-         Terms as_black = evaluate(*net, clear_wm, clear_bm | bit, clear_wk, clear_bk, turn);
-
          if (d > 0) values += ",";
-         values += format(sign * (as_white.pattern - as_black.pattern));
+         values += format(sign * square[d]);
       }
 
       hub::write("control values=\"" + values + "\"");

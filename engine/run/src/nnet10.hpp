@@ -64,6 +64,8 @@ struct Features {
 };
 
 int  bit_of_dense (int dense);                       // Scan's sparse bit of a dense square (row-major, 0..49)
+int  window_bit (int turn, int w, int k);             // real-board bit of the k-th square of window w (turn to move); after init()
+int  dense_of_bit (int bit);                          // dense square (0..49) of a bit, -1 if none; after init()
 void init ();                                          // build tables (call once)
 void extract (const RawPos & p, Features & f);
 

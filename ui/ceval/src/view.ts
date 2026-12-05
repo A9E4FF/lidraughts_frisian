@@ -73,12 +73,15 @@ function endgameInfo(instance: CevalCtrl, fen: string): VNode | undefined {
 // lines turns both on and off; the terms of a position are fetched once, then the board is redrawn.
 interface PatternInfo {
   total: number;
-  pattern: number;   // the summed-vector term: window tables and king table
+  pattern: number;   // the summed-vector term, split below
+  windows: number[]; // share of the pattern term of each of the 9 windows (White's point of view, men)
+  kings: number;     // share of the king rows
+  units: number;     // share of the in-unit biases
   material: number;
   wolf: number;      // king restriction
   promo: number;     // men one or two steps from promotion
   bias: number;
-  control: number[]; // the 50 dark squares in dense order, White's point of view, in men
+  control: number[]; // the 50 dark squares in dense order: an eighth of each window's share, per window (men)
 }
 const patternCache: { [fen: string]: PatternInfo | null | undefined } = {}; // null when the engine has no value
 const HEATMAP_ID = 'pattern-heatmap';
@@ -115,9 +118,10 @@ function denseSquare(d: number): { col: number; row: number; name: string } {
 const NEUTRAL = [214, 160, 102];
 const WHITE_TONE = [29, 78, 216];   // blue
 const BLACK_TONE = [185, 28, 28];   // red
-function tileColour(v: number): string {
+// the strongest square of the board is fully coloured, so the colours show contrast within the position
+function tileColour(v: number, scale: number): string {
   const tone = v >= 0 ? WHITE_TONE : BLACK_TONE;
-  const t = Math.min(1, Math.abs(v) / 2);
+  const t = Math.min(1, Math.abs(v) / scale);
   const c = NEUTRAL.map((n, i) => Math.round(n + (tone[i] - n) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
@@ -137,10 +141,11 @@ function paintHeatmap(ctrl: ParentCtrl, info: PatternInfo | null | undefined): v
     board.insertBefore(el, board.firstChild); // first child: painted under the pieces
   }
   const flip = ctrl.getOrientation() === 'black';
+  const scale = Math.max(0.05, ...info.control.map(v => Math.abs(v)));
   el.innerHTML = info.control.map((v, d) => {
     const sq = denseSquare(d);
     const x = flip ? 9 - sq.col : sq.col, y = flip ? 9 - sq.row : sq.row;
-    return `<i title="${sq.name}: ${(v > 0 ? '+' : '') + v.toFixed(2)}" style="position:absolute;left:${x * 10}%;top:${y * 10}%;width:10%;height:10%;background:${tileColour(v)};"></i>`;
+    return `<i title="${sq.name}: ${(v > 0 ? '+' : '') + v.toFixed(2)}" style="position:absolute;left:${x * 10}%;top:${y * 10}%;width:10%;height:10%;background:${tileColour(v, scale)};"></i>`;
   }).join('');
 }
 
@@ -164,11 +169,14 @@ function paintTerms(info: PatternInfo | null | undefined): void {
   el.style.cssText = `position:fixed;top:${Math.max(8, rect.top)}px;left:${Math.max(8, rect.left - width - 16)}px;width:${width}px;` +
     'z-index:50;background:#fff;border:1px solid #ccc;border-radius:4px;padding:8px;box-shadow:0 2px 6px rgba(0,0,0,.2);font-size:13px;';
   const row = (name: string, v: number) => `<tr><th>${name}</th><td>${(v > 0 ? '+' : '') + v.toFixed(2)}</td></tr>`;
-  el.innerHTML = `<table class="slist" style="width:100%">` +
-    row('Pattern terms (sum)', info.pattern) + row('Material', info.material) +
-    row('King restriction', info.wolf) + row('Men near promotion', info.promo) +
-    row('Bias', info.bias) + row('Total', info.total) +
-    `</table><small>In men, from White's point of view. Blue squares favour White, red squares Black.</small>`;
+  const windows = info.windows.map((v, w) => row('Window ' + (w + 1), v)).join('');
+  el.innerHTML = `<table class="slist" style="width:100%"><tr><th colspan="2">Pattern term, split</th></tr>` +
+    windows + row('Kings', info.kings) + row('Bias in units', info.units) +
+    row('Pattern sum', info.pattern) +
+    `<tr><th colspan="2">Other terms</th></tr>` +
+    row('Material', info.material) + row('King restriction', info.wolf) +
+    row('Men near promotion', info.promo) + row('Bias', info.bias) + row('Total', info.total) +
+    `</table><small>In men, from White's point of view. Each square gets an eighth of each window it lies in. Blue favours White, red Black.</small>`;
 }
 
 function patternToggle(instance: CevalCtrl): VNode | undefined {
