@@ -21,6 +21,7 @@
   var WAIT_MS = 60000;         // give up on a position after this long
   var POLL_MS = 150;
   var running = false;
+  var patternSeries = null;    // Frisian 10 x 10 only: [{ply, total, control}] of the last analysis, else null
 
   // cp of an evaluation from white's point of view; mates and wins count as a large score
   function cpOf(ev) {
@@ -81,6 +82,8 @@
     var plies = mainlinePlies(ctrl);
     var nodes = {};      // ply -> node
     var evals = {};      // ply -> eval
+    var terms = {};      // ply -> { total, control } of rún's pattern terms (Frisian 10 x 10 only)
+    patternSeries = null;
 
     if (!ctrl.ceval.enabled()) ctrl.toggleCeval();
 
@@ -95,6 +98,7 @@
             nodes[ply] = ctrl.node;
             ctrl.node.eval = evals[ply];
           }
+          return termsAt(ctrl.node.fen).then(function(t) { if (t) terms[ply] = t; });
         });
       });
     });
@@ -116,6 +120,10 @@
         else if (loss >= 0.2) s.mistake++;
         else if (loss >= 0.1) s.inaccuracy++;
       }
+      var series = plies.filter(function(p) { return terms[p]; }).map(function(p) {
+        return { ply: p, total: terms[p].total, control: terms[p].control };
+      });
+      patternSeries = series.length ? series : null;
       ctrl.data.analysis = {
         id: 'local',
         white: finishSide(sides.white),
@@ -134,6 +142,25 @@
       console.log('Local game analysis stopped: ' + (err && err.message ? err.message : err));
       return false;
     });
+  }
+
+  // rún's pattern terms of a position (ui/ceval's "Pattern Eval Score" numbers): the total in men from White's point of
+  // view, and White's share of the board control, 0 to 1 (as ui/ceval view.ts boardControl). Null outside Frisian 10 x 10.
+  function termsAt(fen) {
+    var R = window.RunEngine;
+    if (!R || !R.evalTerms) return Promise.resolve(null);
+    return R.evalTerms('frisian', fen).then(function(r) {
+      return r ? { total: r.total, control: boardControl(r.control) } : null;
+    }, function() { return null; });
+  }
+
+  function boardControl(control) {
+    var white = 0, all = 0;
+    for (var i = 0; i < control.length; i++) {
+      if (control[i] > 0) white += control[i];
+      all += Math.abs(control[i]);
+    }
+    return all > 0 ? white / all : 0.5;
   }
 
   li.localGameAnalysis = function(ctrl, redraw) {
@@ -176,13 +203,45 @@
         run(analyse.ctrl(), analyse.redraw).then(function(ok) {
           if (!ok) return $btn.prop('disabled', false);
           analysedPlies = analyse.ctrl().tree.lastPly();
-          $panel.html('<div id="acpl-chart"></div>');
+          $panel.html('<div id="acpl-chart"></div>' + (patternSeries ? '<div id="pattern-total-chart" class="pattern-chart"></div><div id="pattern-control-chart" class="pattern-chart"></div>' : ''));
           drawChart(analyse);
+          if (patternSeries) drawPatternCharts(patternSeries);
         });
         return false;
       });
     }
   };
+
+  // Frisian 10 x 10: the total score per move (men, White's point of view) and White's board control (0 to 1), one graph each,
+  // drawn with the Highcharts of lidraughts' own charts (chart/common.js, as the advantage chart uses)
+  function drawPatternCharts(series) {
+    var total = [], control = [];
+    series.forEach(function(s) {
+      total.push([s.ply, s.total]);
+      control.push([s.ply, s.control]);
+    });
+    li.loadScript('javascripts/chart/common.js').then(function() {
+      return li.chartCommon('highchart');
+    }).then(function() {
+      patternLine('pattern-total-chart', 'Total score (men, White +)', total, { plotAt: 0, color: '#2f7ed8' });
+      patternLine('pattern-control-chart', 'White controls the board (0 to 1)', control, { min: 0, max: 1, plotAt: 0.5, color: '#c4572b' });
+    });
+  }
+
+  function patternLine(id, title, points, opts) {
+    var el = document.getElementById(id);
+    if (!el || !window.jQuery) return;
+    window.jQuery(el).highcharts({
+      chart: { height: 160, backgroundColor: 'transparent', animation: false },
+      title: { text: title, style: { fontSize: '13px' } },
+      credits: { enabled: false },
+      legend: { enabled: false },
+      xAxis: { title: { text: 'Ply' }, min: points.length ? points[0][0] : 0, max: points.length ? points[points.length - 1][0] : 0 },
+      yAxis: { title: { text: null }, min: opts.min, max: opts.max, plotLines: [{ value: opts.plotAt, width: 1, color: '#ccc' }] },
+      series: [{ data: points, color: opts.color, lineWidth: 1.5, marker: { enabled: false }, animation: false }],
+      tooltip: { valueDecimals: 2 }
+    });
+  }
 
   // lidraughts' advantage chart, as the game page draws it
   function drawChart(analyse) {
