@@ -24,9 +24,16 @@
 
   // Strength is rún's search depth (as on the gh-pages Play Engine tab); the time per move caps the search,
   // so that a high depth does not keep the player waiting for long.
-  var DEPTHS = [4, 6, 8, 10, 12, 16];
-  var SECONDS = [1, 2, 5, 10, 30];
-  var DEFAULT_DEPTH = 6, DEFAULT_SECONDS = 5;
+  // The choices and defaults of the gh-pages play window (FrisianDraughts/play): strength 5 to 20, time per move.
+  var DEPTHS = [5, 8, 10, 12, 15, 20];
+  var SECONDS = [2, 5, 10, 30];
+  var DEFAULT_DEPTH = 20, DEFAULT_SECONDS = 5;
+
+  // The opening book (book_frisian10) exists for Frisian 10 x 10 only. With book on, rún plays its book moves
+  // (best move, book-margin 0); a random book position lets it pick among the book moves (book-ply and
+  // book-margin as the engine's readme recommends for Frisian), so that games do not all open alike.
+  var BOOK_VARIANTS = { frisian: true };
+  var RANDOM_BOOK = { ply: 10, margin: 10 };
 
   // rún's name in the Scan protocol: the variant keys that RunEngine knows (window.RunEngine.siteVariants)
   var RUN_VARIANTS = { frisian8: 'frisian8', frisian: 'frisian10', frisian12: 'frisian12', maleys: 'maleys10' };
@@ -46,6 +53,7 @@
 
   var game = null;     // the game in progress (see start())
   var engine = null;   // rún's search (see Engine)
+  var book = { use: false, random: false };  // the opening book settings of this game (see start)
   var round = null;    // the round page's API (LidraughtsRound.app)
 
   // ----- settings: the page address, set by New game (?variant=&colour=&depth=&seconds=) -----
@@ -58,6 +66,11 @@
   function pick(value, choices, fallback) {
     var n = parseInt(value, 10);
     return choices.indexOf(n) >= 0 ? n : fallback;
+  }
+
+  function inRange(value, min, max, fallback) {
+    var n = parseInt(value, 10);
+    return n >= min && n <= max ? n : fallback;
   }
 
   function esc(s) {
@@ -340,6 +353,15 @@
     this.send('hub');
     this.send('set-param name=variant value=' + RUN_VARIANTS[v.key]);
     this.send('init');
+    // the book settings are sent after init: a new init resets the engine's options
+    var useBook = BOOK_VARIANTS[v.key] && book.use;
+    this.send('set-param name=book value=' + (useBook ? 'true' : 'false'));
+    if (useBook && book.random) {
+      this.send('set-param name=book-ply value=' + RANDOM_BOOK.ply);
+      this.send('set-param name=book-margin value=' + RANDOM_BOOK.margin);
+    } else if (useBook) {
+      this.send('set-param name=book-margin value=0');
+    }
   }
 
   Engine.prototype.send = function(cmd) {
@@ -392,6 +414,8 @@
   }
 
   function panelHtml(variants, v, colour, depth, seconds) {
+    var bookOk = !!BOOK_VARIANTS[v.key];
+    var checked = function(on) { return on ? ' checked' : ''; };
     var vopts = variants.map(function(x) {
       return '<option value="' + esc(x.key) + '"' + (x.key === v.key ? ' selected' : '') + '>' + esc(x.name) + '</option>';
     }).join('');
@@ -411,7 +435,9 @@
       '<label>' + t('colour') + ' <select name="colour">' + copts + '</select></label>' +
       '<label>' + t('strength') + ' <select name="depth">' + dopts + '</select></label>' +
       '<label>' + t('timePerMove') + ' <select name="seconds">' + sopts + '</select></label>' +
-      '<button type="button" class="button new-game">' + t('newGame') + '</button>' +
+      '<label class="book"><input type="checkbox" name="book"' + checked(bookOk && book.use) + (bookOk ? '' : ' disabled') + '> ' + t('useBook') + '</label>' +
+      '<label class="book"><input type="checkbox" name="random"' + checked(bookOk && book.random) + (bookOk && book.use ? '' : ' disabled') + '> ' + t('randomBook') + '</label>' +
+      '<button type="button" class="button new-game">' + t('play') + '</button>' +
       '</div>' +
       '<div class="local-play__status"></div>' +
       '<div class="local-play__after"></div>' +
@@ -424,9 +450,12 @@
       key = $p.find('select[name=variant]').val(),
       colour = $p.find('select[name=colour]').val(),
       depth = $p.find('select[name=depth]').val(),
-      seconds = $p.find('select[name=seconds]').val();
+      seconds = $p.find('select[name=seconds]').val(),
+      useBook = $p.find('input[name=book]').is(':checked') ? 1 : 0,
+      random = $p.find('input[name=random]').is(':checked') ? 1 : 0;
     if (colour === 'random') colour = Math.random() < 0.5 ? 'white' : 'black';
-    location.search = '?variant=' + encodeURIComponent(key) + '&colour=' + colour + '&depth=' + depth + '&seconds=' + seconds;
+    location.search = '?variant=' + encodeURIComponent(key) + '&colour=' + colour + '&depth=' + depth +
+      '&seconds=' + seconds + '&book=' + useBook + '&random=' + random;
   });
 
   // Links of the round page: the analysis board opens the game as a PDN (analysis board: #pdn=); the other
@@ -487,8 +516,11 @@
     var variants = L.start.variants;
     var v = L.start.variant;
     var colour = param('colour') === 'black' ? 'black' : 'white';
-    var depth = pick(param('depth'), DEPTHS, DEFAULT_DEPTH);
-    var seconds = pick(param('seconds'), SECONDS, DEFAULT_SECONDS);
+    // the page address may carry any depth and time in range (the tests use small ones); the panel's choices are DEPTHS and SECONDS
+    var depth = inRange(param('depth'), 1, 20, DEFAULT_DEPTH);
+    var seconds = inRange(param('seconds'), 1, 30, DEFAULT_SECONDS);
+    book.use = param('book') !== '0';
+    book.random = param('random') === '1';
 
     document.title = t('playAgainstRun') + ' • ' + v.name;
     $('main.round .round__side').append(panelHtml(variants, v, colour, depth, seconds));

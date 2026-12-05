@@ -53,6 +53,9 @@ const LOCAL_TEXT = {
   secondOne: '1 second',
   seconds: '{n} seconds',
   newGame: 'New game',
+  play: 'Play',
+  useBook: "Use the engine's opening book",
+  randomBook: 'Play from a random book position',
   analysisBoard: 'Analysis board',
   localGame: 'Local game'
 };
