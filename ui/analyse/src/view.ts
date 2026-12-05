@@ -354,6 +354,7 @@ export default function(ctrl: AnalyseCtrl): VNode {
       ...(menuIsOpen ? [actionMenu(ctrl)] : (
         (multiBoardMenu && multiBoardMenuIsOpen) ? [multiBoardMenu.view(ctrl.study)] : [
           cevalView.renderCeval(ctrl),
+          cevalView.renderPatternTerms(ctrl.getCeval(), ctrl),
           showCevalPvs ? cevalView.renderPvs(ctrl) : null,
           renderAnalyse(ctrl, concealOf),
           gamebookEditView || forkView(ctrl, concealOf),
