@@ -1,0 +1,64 @@
+name: Pages
+
+# Publishes the local site (dist/local-site, built by ui/local/build.sh) to GitHub Pages.
+# The site root opens the homepage: index.html is the homepage in the published copy, and the
+# analysis board moves to analysis.html (the links inside the site are rewritten to match).
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the local site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: sbt/setup-sbt@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Build the UI and the rules JS, then assemble dist/local-site
+        run: |
+          npm install -g yarn@1.22.22
+          ui/local/build.sh --full
+      - name: Make the homepage the site root
+        working-directory: dist/local-site
+        run: |
+          mv index.html analysis.html
+          mv home.html index.html
+          # links to the analysis board and to the homepage follow the renamed files
+          find . -type f \( -name '*.html' -o -name '*.js' \) -exec sed -i \
+            -e 's/index\.html/analysis.html/g' -e 's/home\.html/index.html/g' {} +
+          touch .nojekyll
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/local-site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
