@@ -1,2 +1,17 @@
 @import 'ctrl';
 @import 'pv';
+
+// Frisian 10 x 10 pattern terms: a panel below the analysis board (ui/ceval/src/view.ts renderPatternTerms)
+.pattern-terms {
+  margin: 8px 0;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 13px;
+  table { width: 100%; }
+  th { text-align: left; }
+  td { text-align: right; font-variant-numeric: tabular-nums; }
+  small { display: block; margin-top: 4px; color: #555; }
+  .pattern-links { margin: 6px 0 0; }
+}

@@ -168,44 +168,36 @@ function paintHeatmap(ctrl: ParentCtrl, info: PatternInfo | null | undefined): v
   }).join('');
 }
 
-// the summed terms: a panel to the left of the board (not inside the engine panel, where it overlapped the header)
-const TERMS_ID = 'pattern-terms-panel';
-function paintTerms(info: PatternInfo | null | undefined): void {
-  let el = document.getElementById(TERMS_ID);
-  const board = document.querySelector('.analyse__board.main-board') as HTMLElement | null;
-  if (!info || !board) {
-    if (el) el.remove();
-    return;
-  }
-  if (!el) {
-    el = document.createElement('div');
-    el.id = TERMS_ID;
-    el.className = 'pattern-terms';
-    document.body.appendChild(el);
-  }
-  // absolute position in the page (it scrolls with the board); beside the board's left edge, or hidden when there is
-  // no room there, so it never covers the board
-  const rect = board.getBoundingClientRect();
-  const width = 240, gap = 16, margin = 8;
-  const left = rect.left + window.scrollX - width - gap;
-  if (left < margin) {
-    el.style.display = 'none';
-    return;
-  }
-  el.style.cssText = `position:absolute;top:${rect.top + window.scrollY}px;left:${left}px;width:${width}px;` +
-    'z-index:50;background:#fff;border:1px solid #ccc;border-radius:4px;padding:8px;box-shadow:0 2px 6px rgba(0,0,0,.2);font-size:13px;';
-  const row = (name: string, v: number) => `<tr><th>${name}</th><td>${(v > 0 ? '+' : '') + v.toFixed(2)}</td></tr>`;
-  const windows = info.windows.map((v, w) => row('Window ' + (w + 1), v)).join('');
-  el.innerHTML = `<table class="slist" style="width:100%"><tr><th colspan="2">White's board control</th></tr>` +
-    `<tr><th>Share 0 to 1</th><td>${boardControl(info.control).toFixed(2)}</td></tr>` +
-    `<tr><th colspan="2">Pattern term, split</th></tr>` +
-    windows + row('Kings', info.kings) + row('Bias in units', info.units) +
-    row('Pattern sum', info.pattern) +
-    `<tr><th colspan="2">Other terms</th></tr>` +
-    row('Material', info.material) + row('King restriction', info.wolf) +
-    row('Men near promotion', info.promo) + row('Bias', info.bias) + row('Total', info.total) +
-    `</table><small>In men, from White's point of view. Each square gets an eighth of each window it lies in. Blue favours White, red Black.</small>` +
-    `<p class="pattern-links"><a href="patterns.html">All patterns used by the evaluation</a></p>`;
+// the summed terms: a panel in the page below the analysis board (rendered by renderPatternTerms). The king restriction
+// is left out here: it is a term of rún's evaluation, but not of the totals shown on the site.
+function termRow(name: string, v: number): VNode {
+  return h('tr', [h('th', name), h('td', (v > 0 ? '+' : '') + v.toFixed(2))]);
+}
+
+function headRow(name: string): VNode {
+  return h('tr', [h('th', { attrs: { colspan: 2 } }, name)]);
+}
+
+export function renderPatternTerms(instance: CevalCtrl, ctrl: ParentCtrl): VNode | undefined {
+  if (!patternsSupported(instance) || !instance.enabled() || !patternDisplayOn()) return undefined;
+  const info = patternInfo(instance, ctrl.getNode().fen);
+  if (!info) return undefined;
+  const total = info.total - info.wolf;
+  return h('div.pattern-terms', [
+    h('table.slist', [
+      headRow("White's board control"),
+      h('tr', [h('th', 'Share 0 to 1'), h('td', boardControl(info.control).toFixed(2))]),
+      headRow('Pattern term'),
+      termRow('Pattern sum', info.pattern),
+      headRow('Other terms'),
+      termRow('Material', info.material),
+      termRow('Men near promotion', info.promo),
+      termRow('Bias', info.bias),
+      termRow('Total', total)
+    ]),
+    h('small', "In men, from White's point of view. Blue on the board favours White, red Black."),
+    h('p.pattern-links', [h('a', { attrs: { href: 'patterns.html' } }, 'All patterns used by the evaluation')])
+  ]);
 }
 
 // White's share of the board control: the positive square values over all square values, 0 to 1 (0.5 when the
@@ -224,28 +216,26 @@ function patternEvalLine(instance: CevalCtrl, ctrl: ParentCtrl): VNode | undefin
   if (!patternSettingsAvailable(instance) || !instance.enabled() || !patternEvalOn()) return undefined;
   const info = patternInfo(instance, ctrl.getNode().fen);
   if (!info) return undefined;
-  const sign = info.pattern > 0 ? '+' : '';
+  const total = info.total - info.wolf; // the king restriction is left out of the totals
+  const sign = total > 0 ? '+' : '';
   return h('div.pattern-eval', {
     attrs: {
-      title: 'Pattern eval: only the summed pattern terms (no material, king, promotion or bias), in men, from White\'s point of view. ' +
+      title: 'Total: the evaluation in men from White\'s point of view, without the king restriction. ' +
         'White\'s board control: the positive square values of the heatmap over all square values, from 0 (none) to 1 (all), 0.5 = even.'
     }
   }, [
-    h('span.pattern-eval-score', 'Pattern eval ' + sign + info.pattern.toFixed(2)),
+    h('span.pattern-eval-score', 'Total ' + sign + total.toFixed(2)),
     h('span.pattern-eval-control', ' · White controls ' + boardControl(info.control).toFixed(2))
   ]);
 }
 
-// the heatmap and the summed terms of the current position (renderCeval paints them; nothing if off)
+// the heatmap of the current position (renderCeval paints it; nothing if off)
 function patternPanel(instance: CevalCtrl, ctrl: ParentCtrl): undefined {
   if (!patternsSupported(instance) || !instance.enabled() || !patternDisplayOn()) {
     paintHeatmap(ctrl, null);
-    paintTerms(null);
     return undefined;
   }
-  const info = patternInfo(instance, ctrl.getNode().fen);
-  paintHeatmap(ctrl, info);
-  paintTerms(info);
+  paintHeatmap(ctrl, patternInfo(instance, ctrl.getNode().fen));
   return undefined;
 }
 
