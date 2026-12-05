@@ -45,9 +45,6 @@ jobs:
           find . -type f \( -name '*.html' -o -name '*.js' \) -exec sed -i \
             -e 's/index\.html/analysis.html/g' -e 's/home\.html/index.html/g' {} +
           touch .nojekyll
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/local-site
