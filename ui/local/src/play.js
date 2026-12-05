@@ -149,12 +149,28 @@
 
   function humanMove(u) {
     if (!game || game.over || game.turn !== game.human || !u) return;
-    var res = R.anaMove({
+    // The round sends only the first and last square, which for a capture over several pieces is not one
+    // jump. The move is the legal one from the rules with those squares (its uci has every square of the
+    // capture), sent whole as rún's moves are (playLegal); a move that is not legal is refused below.
+    var from = u.slice(0, 2), to = u.slice(2, 4);
+    var legal = (R.situation(game.v.key, game.fen).moves || []).filter(function(m) {
+      return pad2(m.orig) === from && pad2(m.dest) === to;
+    });
+    var m = legal[0];
+    var res = R.anaMove(m ? {
       variant: game.v.key,
       fen: game.fen,
       path: '',
-      orig: u.slice(0, 2),
-      dest: u.slice(2, 4)
+      orig: String(m.orig),
+      dest: String(m.dest),
+      uci: m.uci,
+      fullCapture: m.uci.length > 4
+    } : {
+      variant: game.v.key,
+      fen: game.fen,
+      path: '',
+      orig: from,
+      dest: to
     });
     if (res.t !== 'node') {
       status(t('illegalMove', { error: String(res.d && res.d.error || res.d) }));
